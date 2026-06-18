@@ -1,0 +1,21 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_hal_f1/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/smtc_modem_hal/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/radio_drivers/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/radio_drivers/lr11xx_driver/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/radio_drivers/lr11xx_driver/src/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/radio_planner/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/smtc_ral/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/smtc_ral/src/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/smtc_ralf/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/smtc_ralf/src/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_rac_lib/smtc_rac/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/smtc_modem_hal/cmake_install.cmake",
+		"/home/rita/project/stm32_project/semtech_chip_driver/Ra-20_Ra-11/build/radio_hal/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
