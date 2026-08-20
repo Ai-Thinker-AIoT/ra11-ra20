@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build Semtech examples for STM32 (see README_AXK.md / examples/CMakeLists.txt).
+# Build Semtech examples for STM32 (see README.md / examples/CMakeLists.txt).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXAMPLES_SRC="${SCRIPT_DIR}/examples"
-BUILD_DIR="${SCRIPT_DIR}/build"
+BUILD_DIR="${BUILD_DIR:-${SCRIPT_DIR}/build-local}"
 
-# Default board matches README_AXK.md (STM32F103CBT6)
+# Default board for the Ai-Thinker Ra-11/Ra-20 examples.
 BOARD="${BOARD:-STM32F103CB}"
 CMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-MinSizeRel}"
 
@@ -27,6 +27,7 @@ Environment (optional):
   BOARD               Default: STM32F103CB
   CMAKE_BUILD_TYPE    Default: MinSizeRel
   CMAKE_GENERATOR     Default: Ninja
+  CMAKE_BIN           CMake executable. Default: cmake
   ARM_GNU_BIN         Directory containing arm-none-eabi-gcc (prepended to PATH)
 
 Where to find all Ninja/CMake targets:
@@ -66,7 +67,8 @@ run_cmake_configure() {
   local chip="$1"
   local gen="${CMAKE_GENERATOR:-Ninja}"
   ensure_toolchain
-  command -v cmake >/dev/null 2>&1 || die "cmake not in PATH"
+  CMAKE_BIN="${CMAKE_BIN:-cmake}"
+  command -v "$CMAKE_BIN" >/dev/null 2>&1 || die "CMake not found; install CMake 3.25 or newer or set CMAKE_BIN"
   case "$gen" in
     Ninja) command -v ninja >/dev/null 2>&1 || die "ninja not in PATH (install ninja-build or set CMAKE_GENERATOR=Unix Makefiles)" ;;
   esac
@@ -78,7 +80,7 @@ run_cmake_configure() {
     legacy_args+=( -DLEGACY_EVK_LR20XX=OFF )
   fi
 
-  cmake -S "${EXAMPLES_SRC}" -B "${BUILD_DIR}" \
+  "$CMAKE_BIN" -S "${EXAMPLES_SRC}" -B "${BUILD_DIR}" \
     -G "$gen" \
     -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" \
     -DBOARD="${BOARD}" \
@@ -98,6 +100,9 @@ list_add_example_targets() {
 print_examples_list() {
   local targets
   targets="$(list_add_example_targets || true)"
+  if [[ ! -f "${EXAMPLES_SRC}/main_examples/axk_cmd_example/main_axk_cmd.c" ]]; then
+    targets="$(printf '%s\n' "$targets" | grep -v '^axk_cmd_test$' || true)"
+  fi
   if [[ -z "$targets" ]]; then
     targets="(none found — check ${EXAMPLES_SRC}/CMakeLists.txt)"
   fi
@@ -143,7 +148,7 @@ main() {
   example="$(normalize_example "$2")"
 
   run_cmake_configure "$chip"
-  cmake --build "${BUILD_DIR}" --target "${example}"
+  "${CMAKE_BIN:-cmake}" --build "${BUILD_DIR}" --target "${example}"
   echo ""
   echo "Built target '${example}' -> ${BUILD_DIR}/${example}.bin ${BUILD_DIR}/${example}.hex"
 }

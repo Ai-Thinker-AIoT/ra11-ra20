@@ -1,6 +1,10 @@
+[![中文](https://img.shields.io/badge/中文-README-blue)](README.zh.md)
+
 # Unified Software Platform (USP)
 
 > **USP RELEASE v1.0.0**
+
+This repository packages the Semtech USP stack for Ai-Thinker Ra-11/Ra-20 module development. For the shortest verified path, use `./build.sh lr1121 ping_pong`; it builds the STM32F103CB + LR1121 ping-pong firmware in `build-local/`. The committed `build/` directory is historical output and may contain cache paths from another machine.
 
 ## Overview
 
@@ -337,3 +341,11 @@ To fix it, ensure that `ctx->scheduler_config.callback_post_radio_transaction !=
 
 Clear BSD License.
 Copyright Semtech Corporation.
+
+## Technical evidence and repository checks
+
+- [Code entry](docs/CODE_ENTRY.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Validation and reproducibility](docs/VALIDATION.md)
+
+Run `python tools/validate_repository.py` for source/document checks. On Linux or WSL with CMake 3.25+, Ninja, and the ARM GNU Toolchain installed, run `bash tools/build_ping_pong.sh` for an isolated verified build. This automated build does not prove flashing, boot, RF, Ra-11/Ra-20 pin mapping, interoperability, range, power, or regulatory behavior.
