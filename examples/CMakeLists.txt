@@ -405,7 +405,6 @@ target_sources(example PUBLIC
 
 target_include_directories(example PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/main_examples
-    ${CMAKE_CURRENT_SOURCE_DIR}/examples
     ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/hw_modem
     ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/hw_modem/serialization/nanopb
     ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/hw_modem/serialization/generated
@@ -581,7 +580,6 @@ function(add_example TARGET_NAME APP_DEFINE EXAMPLE_SOURCES)
     # Add includes
     target_include_directories(${TARGET_NAME} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/main_examples
-        ${CMAKE_CURRENT_SOURCE_DIR}/examples
         ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/ranging_demo
         ${CMAKE_CURRENT_SOURCE_DIR}/smtc_sw_platform
         ${CMAKE_CURRENT_SOURCE_DIR}/../smtc_rac_lib/smtc_rac_api
@@ -820,12 +818,27 @@ add_example(porting_tests "PORTING_TESTS"
 
 # AXK Command Test
 set(AXK_DEMO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/axk_cmd_example)
-add_example(axk_cmd_test "AXK_CMD_TESTS"
-    "${AXK_DEMO_DIR}/app_flrc.c;${AXK_DEMO_DIR}/lora_ping_pong.c;${AXK_DEMO_DIR}/main_axk_cmd.c;${AXK_DEMO_DIR}/cmd_parser.c;${AXK_DEMO_DIR}/cmd_handler.c;${AXK_DEMO_DIR}/test_config.c;${AXK_DEMO_DIR}/app_lora.c;"
+set(AXK_DEMO_SOURCES
+    ${AXK_DEMO_DIR}/app_flrc.c
+    ${AXK_DEMO_DIR}/lora_ping_pong.c
+    ${AXK_DEMO_DIR}/main_axk_cmd.c
+    ${AXK_DEMO_DIR}/cmd_parser.c
+    ${AXK_DEMO_DIR}/cmd_handler.c
+    ${AXK_DEMO_DIR}/test_config.c
+    ${AXK_DEMO_DIR}/app_lora.c
 )
-target_include_directories(axk_cmd_test PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/axk_cmd_example
-)
+set(AXK_DEMO_AVAILABLE TRUE)
+foreach(AXK_DEMO_SOURCE IN LISTS AXK_DEMO_SOURCES)
+    if(NOT EXISTS "${AXK_DEMO_SOURCE}")
+        set(AXK_DEMO_AVAILABLE FALSE)
+    endif()
+endforeach()
+if(AXK_DEMO_AVAILABLE)
+    add_example(axk_cmd_test "AXK_CMD_TESTS" "${AXK_DEMO_SOURCES}")
+    target_include_directories(axk_cmd_test PRIVATE ${AXK_DEMO_DIR})
+else()
+    message(STATUS "axk_cmd_test disabled: its optional source set is not included")
+endif()
 
 # CAD (Channel Activity Detection) Example
 if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
@@ -840,7 +853,10 @@ endif()
 
 ################################################################################
 # Create "all_examples" target to build everything
-set(ALL_EXAMPLES rttof_manager rttof_subordinate ping_pong per_tx per_rx per_fsk_tx per_fsk_rx per_flrc_tx per_flrc_rx lrfhss_tx spectral_scan periodical_uplink lctt_certif multiprotocol  tx_cw porting_tests hw_modem axk_cmd_test)
+set(ALL_EXAMPLES rttof_manager rttof_subordinate ping_pong per_tx per_rx per_fsk_tx per_fsk_rx per_flrc_tx per_flrc_rx lrfhss_tx spectral_scan periodical_uplink lctt_certif multiprotocol tx_cw porting_tests hw_modem)
+if(TARGET axk_cmd_test)
+  list(APPEND ALL_EXAMPLES axk_cmd_test)
+endif()
 if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
   list(APPEND ALL_EXAMPLES
     direct_driver_access cad
@@ -873,7 +889,11 @@ message(STATUS "  - multiprotocol          : Multiprotocol example")
 message(STATUS "  - porting_tests          : Porting_tests example")
 message(STATUS "  - lctt_certif            : LCTT certification example")
 message(STATUS "  - geolocation            : geolocation example")
-message(STATUS "  - axk_cmd_test           : axk test example")
+if(TARGET axk_cmd_test)
+  message(STATUS "  - axk_cmd_test           : axk test example")
+else()
+  message(STATUS "  - axk_cmd_test           : unavailable (optional sources not included)")
+endif()
 
 message(STATUS "  - tx_cw            : continuous transmission (TX CW) example")
 message(STATUS "  - direct_driver_access : direct radio driver access example")
