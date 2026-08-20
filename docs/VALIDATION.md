@@ -36,6 +36,8 @@ Two isolated builds of the reviewed tree completed with CMake 3.31.10, Ninja 1.1
 
 All three artifacts were byte-identical between runs and also match the corresponding historical artifacts committed in `build/`. The portability fixes therefore changed configuration behavior without changing this firmware image.
 
+The push and pull-request workflows independently repeated the build with CMake 3.31.6 and ARM GNU Toolchain 13.2.1 ([run 32363630202](https://github.com/Ai-Thinker-Open/ra11-ra20/actions/runs/32363630202), [run 32363644586](https://github.com/Ai-Thinker-Open/ra11-ra20/actions/runs/32363644586)). Both CI runs reported the same 2 warning lines and 0 errors, text/data/bss of 45,740/524/7,688 bytes, entry `0x8005cf5`, and identical ELF/BIN/HEX hashes `f16edb6c3c294422ba9315550ad5997481c8adddab4216d022d9c8992bf7f63b`, `ead490c1e2fb5d813f5940c81ef635fcb526e2760f939a6acde8ea38ceff57d6`, and `54c53d8a4d5f8f1b1bf7faa5627821334ee98b927e5da71fe9f308cc297e313f`. GCC 13 output differs from GCC 10 output as expected; reproducibility is asserted only within the same documented toolchain.
+
 The LR11xx driver intentionally emits a compatibility diagnostic: the newer LoRa sync-word API requires radio firmware 0x303 or newer. Validation keeps this visible. Define `LR11XX_DISABLE_WARNINGS` only after checking the actual module firmware.
 
 No flashing, boot, pin-map, RF, range, interoperability, power, stress, or regulatory test is claimed.
