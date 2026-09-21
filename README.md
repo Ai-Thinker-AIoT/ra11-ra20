@@ -4,7 +4,31 @@
 
 > **USP RELEASE v1.0.0**
 
+<<<<<<< HEAD
 This repository packages the Semtech USP stack for Ai-Thinker Ra-11/Ra-20 module development. For the shortest verified path, use `./build.sh lr1121 ping_pong`; it builds the STM32F103CB + LR1121 ping-pong firmware in `build-local/`. The committed `build/` directory is historical output and may contain cache paths from another machine.
+=======
+> **Chinese documentation:** [README_cn.md](README_cn.md)
+
+---
+
+## Start Here: CMake Development Environment Setup
+
+> **Read the environment setup guide before building examples.**  
+> It covers Linux / Windows (including WSL) toolchain installation, board and LoRa radio selection, `ping_pong` dual-device build/flash, and how to **create a custom example project**.  
+>
+> **Guide → [cmake_dev_environment_setup.md](cmake_dev_environment_setup.md)**  
+>
+> Quick build example (Ai-Thinker board, `STM32F103CB` + `lr1121`):
+> ```bash
+> rm -rf build
+> cmake -S examples -B build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
+>   -DBOARD=STM32F103CB -DRAC_RADIO=lr1121
+> cmake --build build --target ping_pong
+> ```
+> Outputs: `build/ping_pong.bin`, `build/ping_pong.hex`
+
+---
+>>>>>>> 1a37ac2 (add environment_setup)
 
 ## Overview
 
@@ -13,6 +37,7 @@ USP provides an abstraction layer for scheduling and managing multiple radio acc
 Current Version is v1.0.0:
 - [Changelog](CHANGELOG.md)
 - [known limitations](doc/KNOWN_LIMITATIONS.md)
+- **[CMake Development Environment Setup](cmake_dev_environment_setup.md)** ← recommended first read
 
 ### Supported Software & Hardware
 
@@ -39,7 +64,7 @@ The supported MCU boards are:
 |-----------|-------------|---------------|
 | **USP/RAC Library** | Radio Access Component (RAC) API for Semtech transceiver management, including also RAL & Semtec Radio Drivers | **[View Full API Documentation →](smtc_rac_lib/README.md)** |
 | **LoRa Basics Modem** | Integrated LoRaWAN stack (v4.9.0) | **[LBM User Guide →](protocols/lbm_lib/README.md)** |
-| **Semtec Radio Drivers** | Legacy Drivers for supported Semtec Radios | **[Semtec Radio Drivers](smtc_rac_lib/radio_drivers)**
+| **Semtec Radio Drivers** | Legacy Drivers for supported Semtec Radios | **[Semtec Radio Drivers](smtc_rac_lib/radio_drivers)** |
 | **Examples Core** | Sample applications demonstrating RAC API usage that can be compiled for baremetal and are also used by USP Zephyr | **[USP / USP Zephyr Samples Common Guide →](https://github.com/Lora-net/usp_zephyr/blob/main/samples/usp)** |
 
 The architecture is described with more detailed in the [USP Zephyr repository](https://github.com/Lora-net/usp_zephyr/blob/main/doc/USP_Architecture.md)
@@ -54,6 +79,8 @@ The architecture is described with more detailed in the [USP Zephyr repository](
 - **Seamless integration** - Built on Semtech's radio planner
 
 ## Getting Started
+
+> For environment setup, builds, and creating custom examples, see **[CMake Development Environment Setup](cmake_dev_environment_setup.md)** at the top of this page.
 
 ### Recommended Development Software
 
