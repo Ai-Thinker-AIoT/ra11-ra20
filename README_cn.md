@@ -204,6 +204,40 @@ openocd -f interface/stlink.cfg -f target/stm32l0_dual_bank.cfg -c "adapter seri
 
 注意：并非所有示例都能在 NUCLEO-L073RZ 上编译；仅 periodical_uplink 做过测试。
 
+## WSL2 映射 ST-LINK 与串口
+
+WSL2 默认看不到 Windows 的 USB 设备。先在管理员 PowerShell 中用 `usbipd-win` 绑定并挂载设备：
+
+```powershell
+usbipd list
+usbipd bind --busid 2-2
+usbipd attach --wsl --busid 2-2
+```
+
+再在 WSL 中查询已映射设备（输出序号和序列号）：
+
+```bash
+./build.sh devices          # ST-LINK 和 USB 串口
+./build.sh devices stlink   # 仅 ST-LINK
+./build.sh devices uart     # 仅 USB 串口
+```
+
+按序号或序列号指定 ST-LINK 烧录：
+
+```bash
+./build.sh flash build-master/ping_pong.bin --stlink 1
+./build.sh flash build-master/ping_pong.bin --stlink 0671FF495648807567102644
+```
+
+等价的直接命令为：
+
+```bash
+st-flash --connect-under-reset --serial 0671FF495648807567102644 \
+  write build-master/ping_pong.bin 0x08000000
+```
+
+完整的 Windows 侧安装、`usbipd bind/attach`、串口权限、CMake `-DSTLINK_SERIAL` 和常见问题见 [README.zh.md 的 WSL2 章节](README.zh.md#wsl2-下映射-st-link-与串口)。
+
 ## 示例（Samples）
 
 更多构建与使用说明见 [USP Zephyr Sample Documentation](https://github.com/Lora-net/usp_zephyr/blob/main/samples/usp)。

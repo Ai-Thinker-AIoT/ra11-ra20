@@ -105,8 +105,19 @@ endif()
 set(RP_MARGIN_DELAY "8" CACHE STRING "Radio Planner margin delay in ms")
 message(STATUS "RP_MARGIN_DELAY: ${RP_MARGIN_DELAY}")
 
+# Optional ST-LINK probe selection for the flash_<example> targets.
+# Set it to a serial number from "st-info --probe" when several probes are
+# connected; leave empty to let st-flash pick the only connected probe.
+set(STLINK_SERIAL "" CACHE STRING "ST-LINK probe serial number used by flash targets")
+if(STLINK_SERIAL)
+  set(STFLASH_SERIAL_ARG --serial "${STLINK_SERIAL}")
+else()
+  set(STFLASH_SERIAL_ARG)
+endif()
+message(STATUS "STLINK_SERIAL: ${STLINK_SERIAL}")
+
 # LR20XX LoRa Plus Expansion Board vs LR20XX shield : IRQ is not mapped to the same PIN
-if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
   option(LEGACY_EVK_LR20XX "Enable LR20XX shield" OFF)
   message(STATUS "Legacy (mbed) LR20XX shield: ${LEGACY_EVK_LR20XX}")
 endif()
@@ -186,7 +197,8 @@ message(STATUS "CMAKE_CURRENT_SOURCE_DIR:${CMAKE_CURRENT_SOURCE_DIR}")
 # Set target radio
 set(sx126x_radios sx1261 sx1262 sx1268)
 set(lr11xx_radios lr1110 lr1120 lr1121)
-set(lr20xx_radios lr2021 lr2022)
+# LR2012 is an LR2021 derivative without the 2.4 GHz HF path; it uses the LR2021 driver.
+set(lr20xx_radios lr2021 lr2022 lr2012)
 set(known_radios ${sx126x_radios} ${lr11xx_radios} ${lr20xx_radios})
 
 set(RAC_RADIO "" CACHE STRING "The radio to target")
@@ -310,7 +322,7 @@ if(${RAC_RADIO} MATCHES "^(lr1110|lr1120|lr1121)$")
       target_compile_definitions(radio_hal PRIVATE USE_LR11XX_CRC_OVER_SPI=1)
     endif()
 endif()
-if(${RAC_RADIO} MATCHES "lr2021")
+if(${RAC_RADIO} MATCHES "^(lr2021|lr2012)$")
     target_compile_definitions(smtc_modem_hal_implem PUBLIC LR2021)
     target_compile_definitions(smtc_hal PUBLIC LR2021)
     target_compile_definitions(radio_hal PUBLIC LR2021)
@@ -320,7 +332,7 @@ if(${RAC_RADIO} MATCHES "lr2022")
     target_compile_definitions(smtc_hal PUBLIC LR2022)
     target_compile_definitions(radio_hal PUBLIC LR2022)
 endif()
-if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
   target_compile_definitions(smtc_modem_hal_implem PUBLIC LR20XX)
   target_compile_definitions(smtc_hal PUBLIC LR20XX)
   target_compile_definitions(radio_hal PUBLIC LR20XX)
@@ -396,7 +408,7 @@ target_sources(example PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/cad_example/app_cad.c
   )
 
-  if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+  if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
     target_sources(example PUBLIC
       ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/direct_driver_access_example/main_direct_driver_access.c
       ${CMAKE_CURRENT_SOURCE_DIR}/main_examples/direct_driver_access_example/app_direct_driver_access.c
@@ -450,13 +462,13 @@ if(DEFINED APP)
         RP_MARGIN_DELAY=${RP_MARGIN_DELAY}
     )
 
-    if(${RAC_RADIO} MATCHES "lr2021")
+    if(${RAC_RADIO} MATCHES "^(lr2021|lr2012)$")
       target_compile_definitions(example PUBLIC LR2021)
     endif()
     if(${RAC_RADIO} MATCHES "lr2022")
       target_compile_definitions(example PUBLIC LR2022)
     endif()
-    if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+    if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
       target_compile_definitions(example PUBLIC LR20XX)
         if(LEGACY_EVK_LR20XX)
             target_compile_definitions(example PRIVATE LEGACY_EVK_LR20XX)
@@ -532,7 +544,7 @@ if(DEFINED APP)
 
     add_custom_target(flash
         DEPENDS example
-        COMMAND st-flash --connect-under-reset write $<TARGET_FILE:example>.bin 0x8000000
+        COMMAND st-flash --connect-under-reset ${STFLASH_SERIAL_ARG} write $<TARGET_FILE:example>.bin 0x8000000
         USES_TERMINAL
     )
 
@@ -556,13 +568,13 @@ function(add_example TARGET_NAME APP_DEFINE EXAMPLE_SOURCES)
         MAKEFILE_APP=${APP_UPPER}
         RP_MARGIN_DELAY=${RP_MARGIN_DELAY}
     )
-    if(${RAC_RADIO} MATCHES "lr2021")
+    if(${RAC_RADIO} MATCHES "^(lr2021|lr2012)$")
       target_compile_definitions(${TARGET_NAME} PUBLIC LR2021)
     endif()
     if(${RAC_RADIO} MATCHES "lr2022")
       target_compile_definitions(${TARGET_NAME} PUBLIC LR2022)
     endif()
-    if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+    if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
       target_compile_definitions(${TARGET_NAME} PUBLIC LR20XX)
       if(LEGACY_EVK_LR20XX)
         target_compile_definitions(${TARGET_NAME} PRIVATE LEGACY_EVK_LR20XX)
@@ -627,7 +639,7 @@ function(add_example TARGET_NAME APP_DEFINE EXAMPLE_SOURCES)
     # Add flash target
     add_custom_target(flash_${TARGET_NAME}
         DEPENDS ${TARGET_NAME}
-        COMMAND st-flash --connect-under-reset write "${CMAKE_BINARY_DIR}/${TARGET_NAME}.bin" 0x8000000
+        COMMAND st-flash --connect-under-reset ${STFLASH_SERIAL_ARG} write "${CMAKE_BINARY_DIR}/${TARGET_NAME}.bin" 0x8000000
         USES_TERMINAL
     )
 endfunction()
@@ -689,10 +701,28 @@ target_compile_definitions(rttof_subordinate PRIVATE
 )
 
 # Ping Pong Example
+option(PING_PONG_START_AS_SLAVE "Build ping_pong as slave (default: master)" OFF)
+set(SLAVE_PROCESSING_TIME_MS "100" CACHE STRING "Delay in ms before the slave replies")
+if(NOT SLAVE_PROCESSING_TIME_MS MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "SLAVE_PROCESSING_TIME_MS must be a non-negative integer")
+endif()
+if(PING_PONG_START_AS_SLAVE)
+    set(_ping_pong_start_as_slave 1)
+    set(_ping_pong_role "slave")
+else()
+    set(_ping_pong_start_as_slave 0)
+    set(_ping_pong_role "master")
+endif()
+message(STATUS "ping_pong role: ${_ping_pong_role} (PING_PONG_START_AS_SLAVE=${_ping_pong_start_as_slave})")
+
 add_example(ping_pong "PING_PONG"
     "${CMAKE_CURRENT_SOURCE_DIR}/main_examples/ping_pong_example/main_ping_pong.c;${CMAKE_CURRENT_SOURCE_DIR}/main_examples/ping_pong_example/app_ping_pong.c;${CMAKE_CURRENT_SOURCE_DIR}/main_examples/ping_pong_example/app_periodic_uplink.c"
 )
-# Note: periodic uplink is intentionally disabled for ping_pong to avoid radio_planner transaction conflicts with the ping-pong manager TX.
+target_compile_definitions(ping_pong PRIVATE
+    PING_PONG_START_AS_SLAVE=${_ping_pong_start_as_slave}
+    SLAVE_PROCESSING_TIME_MS=${SLAVE_PROCESSING_TIME_MS}
+)
+# Note: periodic uplink is intentionally disabled for ping_pong to avoid radio_planner transaction conflicts with the ping-pong master TX.
 
 # PER (Packet Error Rate) Examples
 add_example(per_tx "PER"
@@ -802,7 +832,7 @@ else()
 endif()
 
 # Direct Driver Access Example
-if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
 add_example(direct_driver_access "DIRECT_DRIVER_ACCESS"
     "${CMAKE_CURRENT_SOURCE_DIR}/main_examples/direct_driver_access_example/main_direct_driver_access.c;${CMAKE_CURRENT_SOURCE_DIR}/main_examples/direct_driver_access_example/app_direct_driver_access.c"
 )
@@ -841,7 +871,7 @@ else()
 endif()
 
 # CAD (Channel Activity Detection) Example
-if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
 add_example(cad "CAD"
     "${CMAKE_CURRENT_SOURCE_DIR}/main_examples/cad_example/main_cad.c;${CMAKE_CURRENT_SOURCE_DIR}/main_examples/cad_example/app_cad.c"
 )
@@ -857,7 +887,7 @@ set(ALL_EXAMPLES rttof_manager rttof_subordinate ping_pong per_tx per_rx per_fsk
 if(TARGET axk_cmd_test)
   list(APPEND ALL_EXAMPLES axk_cmd_test)
 endif()
-if(${RAC_RADIO} MATCHES "^(lr2021|lr2022)$")
+if(${RAC_RADIO} MATCHES "^(lr2021|lr2022|lr2012)$")
   list(APPEND ALL_EXAMPLES
     direct_driver_access cad
   )
@@ -903,6 +933,7 @@ message(STATUS "Build targets:")
 message(STATUS "  - ninja -C build all_examples    : Build all examples")
 message(STATUS "  - ninja -C build <example_name>  : Build specific example")
 message(STATUS "  - ninja -C build flash_<example> : Flash specific example to device")
+message(STATUS "  - ST-LINK serial: -DSTLINK_SERIAL=<serial> (current: '${STLINK_SERIAL}')")
 message(STATUS "")
 message(STATUS "Generated files will be in ${CMAKE_BINARY_DIR}/:")
 message(STATUS "  - <example_name>.bin")

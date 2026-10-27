@@ -16,9 +16,11 @@ python tools/validate_repository.py
 
 ```bash
 bash tools/build_ping_pong.sh
+# 或构建 STM32F103CBT6 + LR2012 配置：
+RADIO=lr2012 bash tools/build_ping_pong.sh
 ```
 
-脚本把源码复制到唯一临时目录，排除历史构建产物，配置 STM32F103CB + LR1121，构建 `ping_pong`，核验 ELF/BIN/HEX/MAP，输出版本、诊断、内存尺寸、入口地址和 SHA-256，最后清理临时目录。
+脚本把源码复制到唯一临时目录，排除历史构建产物，配置 STM32F103CB + LR1121（或 `RADIO` 指定的射频），构建 `ping_pong`，核验 ELF/BIN/HEX/MAP，输出版本、诊断、内存尺寸、入口地址和 SHA-256，最后清理临时目录。
 
 ## 发现与已记录证据
 

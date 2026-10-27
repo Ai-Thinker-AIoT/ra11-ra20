@@ -60,10 +60,7 @@ defined in linker script */
   .type Reset_Handler, %function
 Reset_Handler:
 
-/* Call the clock system initialization function.*/
-    bl  SystemInit
-
-/* Copy the data segment initializers from flash to SRAM */
+/* Copy .data and zero .bss while still on HSI, before 72 MHz. */
   ldr r0, =_sdata
   ldr r1, =_edata
   ldr r2, =_sidata
@@ -79,8 +76,7 @@ LoopCopyDataInit:
   adds r4, r0, r3
   cmp r4, r1
   bcc CopyDataInit
-  
-/* Zero fill the bss segment. */
+
   ldr r2, =_sbss
   ldr r4, =_ebss
   movs r3, #0
@@ -94,11 +90,14 @@ LoopFillZerobss:
   cmp r2, r4
   bcc FillZerobss
 
-/* Call static constructors */
-    bl __libc_init_array
-/* Call the application's entry point.*/
+    movs r0, #0
+    movs r1, #0
+    movs r2, #0
+    movs r3, #0
+    mov  r4, r0
+    bl  SystemInit
   bl main
-  bx lr
+  b .
 .size Reset_Handler, .-Reset_Handler
 
 /**

@@ -1,7 +1,7 @@
 /**
  * @file      main_ping_pong.h
  *
- * @brief     Simple example combining ping-pong and periodic uplink for LR1110 or LR1120 chip
+ * @brief     Simple ping-pong example for LR2012/LR2021 (LR20xx) or LR1121 radio
  *
  * The Clear BSD License
  * Copyright Semtech Corporation 2025. All rights reserved.
@@ -52,7 +52,7 @@
  */
 
 #ifndef RF_FREQ_IN_HZ
-#define RF_FREQ_IN_HZ 868100000
+#define RF_FREQ_IN_HZ 470100000
 #endif
 
 #ifndef TX_OUTPUT_POWER_DBM

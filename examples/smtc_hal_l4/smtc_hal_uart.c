@@ -159,6 +159,7 @@ void HAL_UART_MspInit( UART_HandleTypeDef* huart )
     GPIO_InitTypeDef GPIO_InitStruct;
     if( huart->Instance == UART4 )
     {
+#if defined( HW_MODEM_ENABLED )
         __HAL_RCC_UART4_CLK_ENABLE( );
         GPIO_InitStruct.Alternate = GPIO_AF8_UART4;
         GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
@@ -190,6 +191,7 @@ void HAL_UART_MspInit( UART_HandleTypeDef* huart )
             mcu_panic( );
         }
         __HAL_LINKDMA( huart, hdmarx, hdma_usart4_rx );
+#endif
     }
     else if( huart->Instance == USART2 )
     {
@@ -220,6 +222,7 @@ void HAL_UART_MspDeInit( UART_HandleTypeDef* huart )
 {
     if( huart->Instance == UART4 )
     {
+#if defined( HW_MODEM_ENABLED )
         __HAL_RCC_UART4_CLK_DISABLE( );
 
         GPIO_TypeDef* gpio_port = ( GPIO_TypeDef* ) ( AHB2PERIPH_BASE + ( ( HW_MODEM_TX_LINE & 0xF0 ) << 6 ) );
@@ -230,6 +233,7 @@ void HAL_UART_MspDeInit( UART_HandleTypeDef* huart )
         HAL_DMA_DeInit( &hdma_usart4_rx );
 
         __HAL_RCC_DMA2_CLK_DISABLE( );
+#endif
     }
     if( huart->Instance == USART2 )
     {

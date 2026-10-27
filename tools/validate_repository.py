@@ -27,7 +27,7 @@ cmake = read("examples/CMakeLists.txt")
 require("cmake_minimum_required(VERSION 3.25)" in cmake, "unexpected CMake minimum version")
 for board in ("NUCLEO_L073", "NUCLEO_L476", "STM32F103CB"):
     require(board in cmake, f"missing board selection: {board}")
-for radio in ("lr1110", "lr1120", "lr1121", "lr2021", "lr2022", "sx1261", "sx1262", "sx1268"):
+for radio in ("lr1110", "lr1120", "lr1121", "lr2012", "lr2021", "lr2022", "sx1261", "sx1262", "sx1268"):
     require(radio in cmake, f"missing radio selection: {radio}")
 
 targets = set(re.findall(r"add_example\(\s*([A-Za-z0-9_]+)", cmake))
@@ -80,6 +80,11 @@ require(not cpp_sources, f"unexpected C++ sources found: {len(cpp_sources)}")
 build_script = read("build.sh")
 require('BUILD_DIR="${BUILD_DIR:-${SCRIPT_DIR}/build-local}"' in build_script, "build.sh does not isolate local output")
 require("CMAKE_BIN" in build_script, "build.sh cannot select a CMake executable")
+require('"$1" == "devices"' in build_script, "build.sh has no 'devices' command")
+require('"$1" == "flash"' in build_script, "build.sh has no 'flash' command")
+require("--stlink" in build_script, "build.sh flash cannot select an ST-LINK")
+require((ROOT / "tools/wsl_devices.py").is_file(), "missing WSL device query tool")
+require("STLINK_SERIAL" in cmake, "CMake flash targets cannot select an ST-LINK")
 
 documents = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 for path in documents:

@@ -21,13 +21,16 @@ for command in "$cmake_bin" ninja arm-none-eabi-gcc arm-none-eabi-size arm-none-
 done
 
 mkdir -p "$temp_repo"
-(cd "$repo_root" && tar --exclude=.git --exclude=build --exclude=build-local -cf - .) | (cd "$temp_repo" && tar -xf -)
+(cd "$repo_root" && tar --exclude=.git --exclude=build --exclude=build-local \
+    --exclude=build-master --exclude=build-slave -cf - .) | (cd "$temp_repo" && tar -xf -)
 
 echo "CMAKE_VERSION=$($cmake_bin --version | head -n1)"
 echo "COMPILER_VERSION=$(arm-none-eabi-gcc --version | head -n1)"
+radio="${RADIO:-lr1121}"
+echo "RADIO=${radio}"
 
 if ! BUILD_DIR="$build_dir" BOARD=STM32F103CB CMAKE_BIN="$cmake_bin" \
-    "$temp_repo/build.sh" lr1121 ping_pong 2>&1 | tee "$build_log"; then
+    "$temp_repo/build.sh" "$radio" ping_pong 2>&1 | tee "$build_log"; then
     echo "ERROR: ping_pong firmware build failed" >&2
     exit 1
 fi

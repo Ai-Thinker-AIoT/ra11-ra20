@@ -401,19 +401,22 @@ void ral_lr20xx_bsp_get_dio_function( const void* context, lr20xx_system_dio_t d
         break;
     case LR20XX_SYSTEM_DIO_7:
         break;
-#if defined( LEGACY_EVK_LR20XX )
+    /*
+     * Route the radio IRQ to BOTH DIO8 and DIO9.
+     *
+     * There are two LR20xx board generations in the field:
+     *   - legacy LR2021 EVK/shield : IRQ on DIO9
+     *   - LR2012/LR2021 XIAO/WIO   : IRQ on DIO8
+     *
+     * Only one of them is wired to the MCU's RADIO_DIOX pin.  Configuring both
+     * as IRQ outputs makes the same firmware work on either board instead of
+     * silently receiving no TX-done/RX-done interrupt when LEGACY_EVK_LR20XX
+     * does not match the hardware.  The unconnected pin is harmless.
+     */
     case LR20XX_SYSTEM_DIO_8:
-        break;
     case LR20XX_SYSTEM_DIO_9:
-        *function = LR20XX_SYSTEM_DIO_FUNC_IRQ;  // LEGACY EVK
+        *function = LR20XX_SYSTEM_DIO_FUNC_IRQ;
         break;
-#else
-    case LR20XX_SYSTEM_DIO_8:
-        *function = LR20XX_SYSTEM_DIO_FUNC_IRQ;  // WIO board
-        break;
-    case LR20XX_SYSTEM_DIO_9:
-        break;
-#endif
     case LR20XX_SYSTEM_DIO_10:
         break;
     case LR20XX_SYSTEM_DIO_11:
@@ -429,17 +432,11 @@ void ral_lr20xx_bsp_get_dio_sleep_drive( const void* context, lr20xx_system_dio_
 
 void ral_lr20xx_bsp_get_dio_irq_mask( const void* context, lr20xx_system_dio_t dio, lr20xx_system_irq_mask_t* irq_mask )
 {
-#if defined( LEGACY_EVK_LR20XX )
-    if( dio == LR20XX_SYSTEM_DIO_9 )
+    /* DIO8 and DIO9 are both configured as IRQ outputs, see get_dio_function(). */
+    if( ( dio == LR20XX_SYSTEM_DIO_8 ) || ( dio == LR20XX_SYSTEM_DIO_9 ) )
     {
         *irq_mask = 0xFFFFFFFF & ~( LR20XX_SYSTEM_IRQ_FIFO_RX | LR20XX_SYSTEM_IRQ_FIFO_TX );
     }
-#else
-    if( dio == LR20XX_SYSTEM_DIO_8 )
-    {
-        *irq_mask = 0xFFFFFFFF & ~( LR20XX_SYSTEM_IRQ_FIFO_RX | LR20XX_SYSTEM_IRQ_FIFO_TX );
-    }
-#endif
 }
 
 void ral_lr20xx_bsp_get_dio_rf_switch_cfg( const void* context, lr20xx_system_dio_t dio,

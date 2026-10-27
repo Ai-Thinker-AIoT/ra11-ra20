@@ -293,13 +293,6 @@ void smtc_rac_init( void )
 {
     smtc_modem_hal_protect_api_call( );
 
-    SMTC_HAL_TRACE_INFO("smtc_rac_init\n");
-    SMTC_HAL_TRACE_INFO("USP/RAC Version: %d.%d.%d \n", USP_RAC_VERSION_MAJOR, USP_RAC_VERSION_MINOR,USP_RAC_VERSION_PATCH);
-
-    RAC_CORE_LOG_INFO( "===== SMTC RAC INITIALIZATION =====" );
-    RAC_CORE_LOG_INFO( "USP/RAC Version: %d.%d.%d", USP_RAC_VERSION_MAJOR, USP_RAC_VERSION_MINOR,
-                       USP_RAC_VERSION_PATCH );
-
 #if defined( SX128X )
     RAC_CORE_LOG_RADIO( "Radio Type: SX128X" );
 #elif defined( SX126X )

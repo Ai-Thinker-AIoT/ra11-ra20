@@ -11,11 +11,42 @@
 
 #define HAL_LP_TIMER_NB 2
 
+/* Software timer resolution: 10 kHz => 1 ms == 10 timer counts. */
+#define HAL_LP_TIMER_TICK_HZ 10000u
+
 static TIM_HandleTypeDef tim_handle[HAL_LP_TIMER_NB];
 static hal_lp_timer_irq_t tim_irq[HAL_LP_TIMER_NB] = {
     { .context = NULL, .callback = NULL },
     { .context = NULL, .callback = NULL },
 };
+
+/*
+ * The TIM2/TIM3 kernel clock is PCLK1 when the APB1 prescaler is 1, and
+ * 2 * PCLK1 otherwise (STM32F1 reference manual, "Timer clock").
+ *
+ * Do not hardcode a 72 MHz prescaler here: this board runs from HSE (8 MHz)
+ * and the previous 7200-1 value made every software timer 9x too slow.  The
+ * radio planner uses these timers to honour start_time_ms; a slow timer fires
+ * after the scheduled slot, the planner declares the task ABORTED, and the
+ * ping-pong state machine never reaches RX.
+ */
+static uint32_t hal_lp_timer_prescaler(void)
+{
+    uint32_t pclk1_hz    = HAL_RCC_GetPCLK1Freq();
+    uint32_t timer_clk_hz;
+
+    if((RCC->CFGR & RCC_CFGR_PPRE1) == RCC_CFGR_PPRE1_DIV1) {
+        timer_clk_hz = pclk1_hz;
+    } else {
+        timer_clk_hz = pclk1_hz * 2u;
+    }
+
+    if(timer_clk_hz < HAL_LP_TIMER_TICK_HZ) {
+        timer_clk_hz = HAL_LP_TIMER_TICK_HZ;
+    }
+
+    return (timer_clk_hz / HAL_LP_TIMER_TICK_HZ) - 1u;
+}
 
 void hal_lp_timer_init(hal_lp_timer_id_t id)
 {
@@ -26,8 +57,7 @@ void hal_lp_timer_init(hal_lp_timer_id_t id)
         __HAL_RCC_TIM3_CLK_ENABLE();
         tim_handle[id].Instance = TIM3;
     }
-     // 配置为1ms定时：Prescaler = 72MHz / 10kHz - 1 = 7200 - 1
-    tim_handle[id].Init.Prescaler = 7200 - 1;
+    tim_handle[id].Init.Prescaler = hal_lp_timer_prescaler();
     tim_handle[id].Init.CounterMode = TIM_COUNTERMODE_UP;
     tim_handle[id].Init.Period = 0xFFFF;
     tim_handle[id].Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
@@ -43,7 +73,11 @@ void hal_lp_timer_init(hal_lp_timer_id_t id)
 void hal_lp_timer_start(hal_lp_timer_id_t id, const uint32_t milliseconds, 
                         const hal_lp_timer_irq_t* tmr_irq)
 {
-    uint32_t period = milliseconds*10 - 1;
+    uint32_t period = milliseconds * (HAL_LP_TIMER_TICK_HZ / 1000u);
+    if(period == 0u) {
+        period = 1u;
+    }
+    period -= 1u;
     if(period > 0xFFFF) {
         period = 0xFFFF;
     }
@@ -54,7 +88,7 @@ void hal_lp_timer_start(hal_lp_timer_id_t id, const uint32_t milliseconds,
         __HAL_RCC_TIM3_CLK_ENABLE();
         tim_handle[id].Instance = TIM3;
     }
-    tim_handle[id].Init.Prescaler = 7200 - 1;        // 
+    tim_handle[id].Init.Prescaler = hal_lp_timer_prescaler();
     tim_handle[id].Init.CounterMode = TIM_COUNTERMODE_UP;
     tim_handle[id].Init.Period = period;
     tim_handle[id].Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;

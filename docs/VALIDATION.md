@@ -16,9 +16,11 @@ Requirements: CMake 3.25+, Ninja, and an `arm-none-eabi` GNU toolchain.
 
 ```bash
 bash tools/build_ping_pong.sh
+# or target the STM32F103CBT6 + LR2012 configuration:
+RADIO=lr2012 bash tools/build_ping_pong.sh
 ```
 
-The script copies source to a unique temporary directory, excludes historical build outputs, configures STM32F103CB + LR1121, builds `ping_pong`, verifies ELF/BIN/HEX/MAP, prints versions, diagnostics, memory size, entry point and SHA-256 values, then removes the temporary directory.
+The script copies source to a unique temporary directory, excludes historical build outputs, configures STM32F103CB + LR1121 (or the radio selected by `RADIO`), builds `ping_pong`, verifies ELF/BIN/HEX/MAP, prints versions, diagnostics, memory size, entry point and SHA-256 values, then removes the temporary directory.
 
 ## Findings and recorded evidence
 

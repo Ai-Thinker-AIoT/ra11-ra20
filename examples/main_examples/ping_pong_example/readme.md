@@ -4,11 +4,11 @@
 
 ## 项目简介
 
-本示例演示了在 STM32F103CBT6 开发板上，使用 Semtech Radio Access Controller (RAC) 驱动 LR2021 或 LR1121 射频芯片实现 LoRa 双向 Ping-Pong 通信。
+本示例演示了在 STM32F103CBT6 开发板上，使用 Semtech Radio Access Controller (RAC) 驱动 LR2012 / LR2021 / LR2022（LR20xx）或 LR1121 射频芯片实现 LoRa 双向 Ping-Pong 通信。
 
-- 一块板子作为 **Manager（主控端）**（默认启动后立即发送 PING）
-- 另一块板子作为 **Subordinate（从属端）**（仅监听并回复 PONG）
-- Manager 每成功完成一轮通信后计数器自增
+- 一块板子作为 **master（主控端）**（默认启动后立即发送 252 字节 `0x55`）
+- 另一块板子作为 **slave（从属端）**（仅监听，收到后回复 252 字节 `0x88`）
+- master 每成功完成一轮通信后包序号自增
 
 ---
 
@@ -70,25 +70,33 @@ export ARM_GNU_BIN=/opt/gcc-arm-none-eabi-10/bin
 
 ## 2. 编译指令
 
-### 推荐编译命令（LR1121 + Legacy EVK 引脚定义）
+### 推荐编译命令（STM32F103CBT6 + LR2012，Legacy EVK 引脚定义）
 
 ```bash
 rm -Rf build/ ; \
 cmake -L -S examples \
       -B build \
       -DCMAKE_BUILD_TYPE=MinSizeRel \
-      -DLEGACY_EVK_LR20XX=true \
+      -DLEGACY_EVK_LR20XX=OFF \
       -DBOARD=STM32F103CB \
-      -DRAC_RADIO=lr1121 \
+      -DRAC_RADIO=lr2012 \
       -G Ninja ; \
 cmake --build build --target ping_pong
 ```
+
+> LR2012 是 LR2021 的衍生型号，除 2.4 GHz HF 通路（引脚 31/32）不连接外，
+> SPI 命令、寄存器与 LR2021 相同，因此编译时复用 LR2021 驱动。
+> `-DRAC_RADIO=lr2012` 会被映射到 LR20xx 驱动族并定义 `LR2021` 宏；
+> 也可以直接用 `-DRAC_RADIO=lr2021` 编译 LR2012。ping-pong 使用 868 MHz
+> Sub-GHz 频段，不依赖 HF 通路。
 
 ### 常用变体
 
 | 射频芯片   | 编译参数示例                                              | 说明                     |
 |------------|-----------------------------------------------------------|--------------------------|
-| LR2021     | `-DRAC_RADIO=lr2021 -DLEGACY_EVK_LR20XX=true`            | 老版 EVK 引脚定义        |
+| LR2012     | `-DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF`              | LR2012 EVK/XIAO，DIO8 中断 |
+| LR2021     | `-DRAC_RADIO=lr2021 -DLEGACY_EVK_LR20XX=ON`               | 老版 EVK，DIO9 中断       |
+| LR2022     | `-DRAC_RADIO=lr2022 -DLEGACY_EVK_LR20XX=ON`               | 与老版 EVK 引脚相同       |
 | LR1121     | `-DRAC_RADIO=lr1121`                                      | 标准 LR11xx 引脚         |
 | LR1120     | `-DRAC_RADIO=lr1120`                                      | —                        |
 | NUCLEO_L476| `-DBOARD=NUCLEO_L476 ...`                                 | 使用 L4 HAL              |
@@ -102,7 +110,7 @@ cmake --build build --target ping_pong
 
 ## 3. 硬件接线（STM32F103CBT6）
 
-### 公共引脚（LR2021 / LR1121 通用）
+### 公共引脚（LR2012 / LR2021 / LR2022 / LR1121 通用）
 
 | STM32F103CBT6 引脚 | 射频芯片引脚     | 功能             | 备注                  |
 |--------------------|------------------|------------------|-----------------------|
@@ -110,7 +118,7 @@ cmake --build build --target ping_pong
 | PA5                | SCK              | SPI 时钟         | —                     |
 | PA6                | MISO             | SPI MISO         | —                     |
 | PA7                | MOSI             | SPI MOSI         | —                     |
-| PB14               | NRST             | 射频复位         | 低电平有效            |
+| PB14               | NRST             | 射频复位         | 低电平有效（与 F103C8T6 参考板一致） |
 | PB1                | DIO1 / DIOX      | 射频中断         | 上升沿触发            |
 | PA0                | BUSY             | 射频忙信号       | LR11xx / LR20xx       |
 | PA8                | —                | LED_TX           | 发送时亮              |
@@ -118,9 +126,12 @@ cmake --build build --target ping_pong
 | PA9                | UART_TX          | 调试串口         | 115200 8N1            |
 | PA10               | UART_RX          | 调试串口         | —                     |
 
-### LR2021 / LR20xx（Legacy EVK 模式）
-- 编译时需加 `-DLEGACY_EVK_LR20XX=true`
+### LR2012 / LR2021 / LR2022（Legacy EVK 模式）
+- LR2012 EVK/XIAO 用 `-DLEGACY_EVK_LR20XX=OFF`（DIO8）；老版 LR2021 EVK 用 `ON`（DIO9）
+- 固件同时把 DIO8/DIO9 配成 IRQ，接错 `LEGACY_EVK_LR20XX` 也能收到中断
 - DIOX 固定使用 PB1
+- **LR2012 与 LR2021 引脚完全一致**，仅 HF 通路（引脚 31/32）不连接；本示例只用 Sub-GHz，可直接按 LR2021 接线
+- 上述引脚与 **STM32F103C8T6 驱动 LR2021** 的参考配置相同（C8T6 与 CBT6 同封装同引脚，仅 Flash 容量不同）
 
 ### LR1121 / LR11xx
 - 核心 SPI 与控制引脚与上面相同
@@ -155,38 +166,54 @@ STM32_Programmer_CLI -c port=SWD sn=<ST-LINK序列号> -w build/ping_pong.bin 0x
 ## 5. 运行与验证
 
 ### 双板配置
-- **Manager（主控端）**：默认行为，启动后立即发送 PING
+
+角色在编译时通过 `PING_PONG_START_AS_SLAVE` 指定，默认 `0`（master）。两块板必须分别编译并烧录不同角色的固件，建议使用不同构建目录。
+
+- **master（主控端，默认）**：不传该参数，或显式传 `OFF/0`；启动后立即发送 252 字节 `0x55`
   ```bash
-  cmake ... -DPING_PONG_START_AS_SUBORDINATE=0   # 默认
+  cmake -S examples -B build-master -G Ninja \
+    -DCMAKE_BUILD_TYPE=MinSizeRel \
+    -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF
+  cmake --build build-master --target ping_pong
   ```
-- **Subordinate（从属端）**：仅监听，收到 PING 后回复 PONG
+- **slave（从属端）**：传 `ON/1`；仅监听，收到 master 的 252 字节 `0x55` 后回复 252 字节 `0x88`
   ```bash
-  cmake ... -DPING_PONG_START_AS_SUBORDINATE=1
+  cmake -S examples -B build-slave -G Ninja \
+    -DCMAKE_BUILD_TYPE=MinSizeRel \
+    -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF \
+    -DPING_PONG_START_AS_SLAVE=ON
+  cmake --build build-slave --target ping_pong
   ```
 
-### 正常运行日志（Manager 端）
+使用 `build.sh` 时：
 
-成功运行后应持续看到以下日志（计数器不断递增）：
+```bash
+BUILD_DIR=build-master ./build.sh lr2012 ping_pong
+BUILD_DIR=build-slave PING_PONG_START_AS_SLAVE=ON ./build.sh lr2012 ping_pong
+```
+
+`SLAVE_PROCESSING_TIME_MS` 可调整 slave 回复前的等待时间（默认 100 ms，应小于前导码搜索超时 255 个符号，SF9/125kHz 下约 1s）。修改角色或该参数后需要重新 configure，不能复用另一角色的构建目录。建议先给 slave 上电，再给 master 上电。
+
+### 正常运行日志（master 端）
+
+成功运行后应持续看到以下日志（包序号不断递增）：
 
 ```
-INFO: smtc_rac_init
-INFO: USP/RAC Version: 1.0.0 
+INFO: compile time: Oct 27 2025 13:47:00
+INFO: work mode: master
 ...
-INFO: starting ping-pong as manager
-INFO: sending (value=0, delay=0ms)
-INFO: usp/rac: transaction is starting
-INFO: usp/rac: new event: transaction (transmission) has ended (success)
+INFO: starting ping-pong as master
+INFO: sending 252 bytes of 0x55 (delay=0ms)
+INFO: TXDONE: packet #1 sent (252 bytes of 0x55)
 INFO: receiving...
-INFO: usp/rac: transaction is starting
-INFO: usp/rac: new event: transaction (reception) has ended (success)
-INFO: payload is correct, continuing
-INFO: sending (value=1, delay=250ms)
+INFO: RXDONE: packet #1 received, size=252, RSSI=-42 dBm, SNR=9 dB
+INFO: sending 252 bytes of 0x55 (delay=250ms)
 ...
 ```
 
 - TX/RX LED 每轮通信闪烁一次
-- 每 250ms 完成一次往返
-- 不会出现重复的 `smtc_rac_init` 或看门狗复位
+- 252 字节载荷在 SF9/125kHz 下约 1.3s，一次完整往返约 2.8s
+- 不会出现看门狗复位
 
 ### 串口监视命令
 
@@ -198,17 +225,18 @@ INFO: sending (value=1, delay=250ms)
 
 ## 6. 常见问题排查
 
-- **反复出现 `smtc_rac_init` / 看门狗复位**：通常是 DIO 引脚在回调注册前就配置了中断，或主循环中存在 1000ms 长延时导致 radio_planner 无法及时处理。本仓库已修复上述问题。
-- **TX done 回调不触发**：请确认 `ping_pong` target **未定义** `ENABLE_PERIODIC_UPLINK`（该宏会与 ping-pong 事务冲突）。
-- **射频类型不匹配**：编译参数必须与实际芯片一致（`-DRAC_RADIO=lr2021` 或 `lr1121`）。
+- **反复复位 / 看门狗复位**：通常是 DIO 引脚在回调注册前就配置了中断，或主循环中存在 1000ms 长延时导致 radio_planner 无法及时处理。本仓库已修复上述问题。
+- **TX done 回调不触发**：先确认 DIOX（PB1）接到射频的 DIO8 或 DIO9（固件已同时把两者配为 IRQ）；并确认 `ping_pong` target **未定义** `ENABLE_PERIODIC_UPLINK`（该宏会与 ping-pong 事务冲突）。
+- **串口停在第一次 `sending` / `receiving`，或反复打印 `RP: ERROR - delay`**：软件定时器时钟与 MCU 实际主频不一致。本仓库的 `hal_lp_timer` 已改为按 `PCLK1` 动态计算预分频；若自行改回 72 MHz，无需再改定时器代码。
+- **射频类型不匹配**：编译参数必须与实际芯片一致（`-DRAC_RADIO=lr2012`、`lr2021` 或 `lr1121`）。
 
 ---
 
 # Ping-Pong Example (STM32F103CBT6 + LR20xx / LR11xx)
 
-This example demonstrates bidirectional ping-pong communication over LoRa using the Semtech Radio Access Controller (RAC) on an STM32F103CBT6 board with LR2021 or LR1121 radio.
+This example demonstrates bidirectional ping-pong communication over LoRa using the Semtech Radio Access Controller (RAC) on an STM32F103CBT6 board with LR2012 / LR2021 / LR2022 (LR20xx) or LR1121 radio.
 
-One board acts as **manager** (default, sends first PING on boot) and the other as **subordinate** (listens and replies with PONG). The manager increments a counter on every successful round-trip.
+One board acts as **master** (default, sends 252 bytes of `0x55` on boot) and the other as **slave** (listens and replies with 252 bytes of `0x88`). The master increments the packet counter on every successful round-trip.
 
 ## 1. Build Environment Setup
 
@@ -299,24 +327,32 @@ After completing the steps above you are ready to build the firmware (see sectio
 
 ## 2. Build Instructions
 
-Clean + configure + build (example for LR1121 on legacy-style LR20xx EVK pinout):
+Clean + configure + build (STM32F103CBT6 + LR2012, legacy EVK pinout):
 
 ```bash
 rm -Rf build/ ; \
 cmake -L -S examples \
       -B build \
       -DCMAKE_BUILD_TYPE=MinSizeRel \
-      -DLEGACY_EVK_LR20XX=true \
+      -DLEGACY_EVK_LR20XX=OFF \
       -DBOARD=STM32F103CB \
-      -DRAC_RADIO=lr1121 \
+      -DRAC_RADIO=lr2012 \
       -G Ninja ; \
 cmake --build build --target ping_pong
 ```
 
+> LR2012 is an LR2021 derivative: pins 31/32 (the 2.4 GHz HF path) are not
+> connected, while SPI commands and registers are identical. The LR2012 build
+> therefore reuses the LR2021 driver and defines `LR2021`. You may also pass
+> `-DRAC_RADIO=lr2021`; ping-pong uses the 868 MHz Sub-GHz band and does not
+> need the HF path.
+
 ### Common Variations
 | Radio       | Command snippet                                      | Notes |
 |-------------|------------------------------------------------------|-------|
-| LR2021      | `-DRAC_RADIO=lr2021 -DLEGACY_EVK_LR20XX=true`       | Legacy EVK pinout (DIOX on PB1) |
+| LR2012      | `-DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF`        | LR2012 EVK/XIAO, DIO8 IRQ |
+| LR2021      | `-DRAC_RADIO=lr2021 -DLEGACY_EVK_LR20XX=ON`         | Legacy EVK, DIO9 IRQ |
+| LR2022      | `-DRAC_RADIO=lr2022 -DLEGACY_EVK_LR20XX=ON`         | Legacy EVK pinout |
 | LR1121      | `-DRAC_RADIO=lr1121`                                | Standard LR11xx pinout |
 | LR1120      | `-DRAC_RADIO=lr1120`                                | — |
 | NUCLEO_L476 | `-DBOARD=NUCLEO_L476 ...`                           | L4 HAL |
@@ -335,7 +371,7 @@ After successful build you will find:
 | PA5           | SCK           | SPI Clock         | — |
 | PA6           | MISO          | SPI MISO          | — |
 | PA7           | MOSI          | SPI MOSI          | — |
-| PB14          | NRST          | Radio Reset       | Active low |
+| PB14          | NRST          | Radio Reset       | Active low (matches F103C8T6 reference) |
 | PB1           | DIO1 / DIOX   | Radio IRQ         | Rising edge |
 | PA0           | BUSY          | Radio Busy        | LR11xx / LR20xx |
 | PA8           | —             | LED_TX            | On during TX |
@@ -343,10 +379,12 @@ After successful build you will find:
 | PA9           | UART_TX       | Debug UART        | 115200 8N1 |
 | PA10          | UART_RX       | Debug UART        | — |
 
-### LR2021 / LR20xx Specific (Legacy EVK)
-- `LEGACY_EVK_LR20XX=true` selects the pinout used on older LR20xx EVKs.
-- Antenna switch / RF control pins are handled internally by the driver when this flag is set.
+### LR2012 / LR2021 / LR2022 Specific (Legacy EVK)
+- `LEGACY_EVK_LR20XX=ON` selects DIO9 (older LR2021 shield); `OFF` selects DIO8 (LR2012 EVK/XIAO).
+- The BSP now configures **both DIO8 and DIO9** as IRQ outputs, so a wrong `LEGACY_EVK_LR20XX` value no longer results in a missing TX-done/RX-done interrupt.
 - DIOX is forced to PB1.
+- **LR2012 has the same pinout as LR2021**; only the HF path (pins 31/32) is not connected. Ping-pong uses Sub-GHz, so LR2021 wiring applies unchanged.
+- These pins match the proven **STM32F103C8T6 + LR2021** reference (C8T6 and CBT6 share the same package/pinout; only Flash size differs).
 
 ### LR1121 / LR11xx Specific
 - Same core SPI + control pins as above.
@@ -376,38 +414,54 @@ STM32_Programmer_CLI -c port=SWD sn=<ST-LINK-SN> -w build/ping_pong.bin 0x080000
 ## 5. Running & Verification
 
 ### Two-Board Setup
-1. **Manager board** (default): sends the first PING on boot.
+
+The role is selected at build time with `PING_PONG_START_AS_SLAVE` (default `0` = master). Build and flash a separate firmware for each board; use different build directories.
+
+1. **Master board** (default): omit the option, or pass `OFF/0`. Sends 252 bytes of `0x55` on boot.
    ```bash
-   cmake ... -DPING_PONG_START_AS_SUBORDINATE=0   # (default)
+   cmake -S examples -B build-master -G Ninja \
+     -DCMAKE_BUILD_TYPE=MinSizeRel \
+     -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF
+   cmake --build build-master --target ping_pong
    ```
 
-2. **Subordinate board**: only listens and replies with PONG.
+2. **Slave board**: pass `ON/1`. Only listens and replies with 252 bytes of `0x88`.
    ```bash
-   cmake ... -DPING_PONG_START_AS_SUBORDINATE=1
+   cmake -S examples -B build-slave -G Ninja \
+     -DCMAKE_BUILD_TYPE=MinSizeRel \
+     -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF \
+     -DPING_PONG_START_AS_SLAVE=ON
+   cmake --build build-slave --target ping_pong
    ```
 
-### Expected Serial Log (Manager side)
+With `build.sh`:
+
+```bash
+BUILD_DIR=build-master ./build.sh lr2012 ping_pong
+BUILD_DIR=build-slave PING_PONG_START_AS_SLAVE=ON ./build.sh lr2012 ping_pong
+```
+
+`SLAVE_PROCESSING_TIME_MS` sets the delay before the slave replies (default 100 ms; keep it below the 255-symbol preamble timeout, about 1 s at SF9/125 kHz). Reconfigure after changing the role or this delay; do not reuse the other role's build directory. Power the slave first, then the master.
+
+### Expected Serial Log (Master side)
 After both boards are powered, you should see continuous successful exchanges:
 
 ```
-INFO: smtc_rac_init
-INFO: USP/RAC Version: 1.0.0 
+INFO: compile time: Oct 27 2025 13:47:00
+INFO: work mode: master
 ...
-INFO: starting ping-pong as manager
-INFO: sending (value=0, delay=0ms)
-INFO: usp/rac: transaction is starting
-INFO: usp/rac: new event: transaction (transmission) has ended (success)
+INFO: starting ping-pong as master
+INFO: sending 252 bytes of 0x55 (delay=0ms)
+INFO: TXDONE: packet #1 sent (252 bytes of 0x55)
 INFO: receiving...
-INFO: usp/rac: transaction is starting
-INFO: usp/rac: new event: transaction (reception) has ended (success)
-INFO: payload is correct, continuing
-INFO: sending (value=1, delay=250ms)
+INFO: RXDONE: packet #1 received, size=252, RSSI=-42 dBm, SNR=9 dB
+INFO: sending 252 bytes of 0x55 (delay=250ms)
 ...
 ```
 
 - TX / RX LEDs blink on every transaction.
-- Counter increments every ~250 ms round-trip.
-- No repeated `smtc_rac_init` or watchdog resets.
+- A 252-byte payload takes about 1.3 s at SF9/125 kHz, so one round-trip takes about 2.8 s.
+- No watchdog resets.
 
 ### Using the Serial Monitor
 ```bash
@@ -420,15 +474,16 @@ Type `help()` (if using axk_cmd_test) or simply observe the ping-pong log.
 
 | CMake / C define                        | Default | Description |
 |-----------------------------------------|---------|-------------|
-| `PING_PONG_START_AS_SUBORDINATE`        | 0       | 0 = manager, 1 = subordinate |
-| `SUBORDINATE_PROCESSING_TIME_MS`        | 10      | Delay before subordinate replies |
-| `RF_FREQ_IN_HZ` / `TX_OUTPUT_POWER_DBM` | —       | Defined in `app_ping_pong.h` |
+| `PING_PONG_START_AS_SLAVE`              | 0       | 0 = master, 1 = slave |
+| `SLAVE_PROCESSING_TIME_MS`              | 100     | Delay before the slave replies |
+| `RF_FREQ_IN_HZ` / `TX_OUTPUT_POWER_DBM` | —       | Defined in `main_ping_pong.h` |
 
 ## 7. Troubleshooting
 
-- **Repeated `smtc_rac_init` / watchdog reset**: Usually caused by DIO pin being configured with IRQ before the callback is registered, or by a 1000 ms sleep in the main loop starving the radio planner. Both issues have been fixed in the current version.
-- **No TX done callback**: Ensure `ENABLE_PERIODIC_UPLINK` is **not** defined for the `ping_pong` target (it conflicts with the ping-pong manager transaction).
-- **Wrong radio type**: Match `-DRAC_RADIO=lr2021` (or lr1121) and the corresponding `-DLEGACY_EVK_LR20XX` flag.
+- **Repeated resets / watchdog reset**: Usually caused by DIO pin being configured with IRQ before the callback is registered, or by a 1000 ms sleep in the main loop starving the radio planner. Both issues have been fixed in the current version.
+- **No TX done callback**: Check that DIOX (PB1) is wired to the radio's DIO8 or DIO9 (both are configured as IRQ now), and ensure `ENABLE_PERIODIC_UPLINK` is **not** defined for the `ping_pong` target.
+- **Stuck after the first `sending`/`receiving`, or repeated `RP: ERROR - delay`**: software timer clock does not match the MCU clock. `hal_lp_timer` now derives its prescaler from `PCLK1`; this also keeps working if 72 MHz is restored later.
+- **Wrong radio type**: Match `-DRAC_RADIO=lr2012` (or `lr2021`/`lr1121`) and the corresponding `-DLEGACY_EVK_LR20XX` flag.
 
 ## License
 
@@ -436,4 +491,4 @@ Clear BSD License – Copyright Semtech Corporation.
 
 ---
 
-**Happy testing!** If you see the continuous “payload is correct, continuing” messages with incrementing counters, the ping-pong link is working correctly.
+**Happy testing!** If you see continuous `TXDONE` / `RXDONE` messages with incrementing packet numbers, the ping-pong link is working correctly.

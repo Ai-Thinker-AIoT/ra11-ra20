@@ -202,10 +202,6 @@ static void rp_hook_callback( radio_planner_t* rp, uint8_t id );
  */
 static void rp_task_print( const radio_planner_t* rp, const rp_task_t* task );
 
-/**
- * @brief print_hook_ids print the hook ids human readable
- */
-static void print_hook_ids( void );
 /*
  * -----------------------------------------------------------------------------
  * --- PUBLIC FUNCTIONS DEFINITION ---------------------------------------------
@@ -236,7 +232,6 @@ void rp_init( radio_planner_t* rp, const ralf_t* radio )
     rp->next_state_status = RP_STATUS_NO_MORE_TASK_SCHEDULE;
     rp->margin_delay      = RP_MARGIN_DELAY;
     rp->disable_failsafe  = 0;
-    print_hook_ids( );
 }
 rp_hook_status_t rp_attach_new_radio( radio_planner_t* rp, const ralf_t* radio, const uint8_t hook_id )
 {
@@ -1239,81 +1234,6 @@ static void rp_task_print( const radio_planner_t* rp, const rp_task_t* task )
     SMTC_MODEM_HAL_RP_TRACE_PRINTF( " - start time @%u - priority #%u\n", task->start_time_ms, task->priority );
 }
 
-void print_hook_ids( void )
-{
-    SMTC_MODEM_HAL_TRACE_PRINTF( "Defined Hook IDs:\n" );
-
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_SUSPEND: %d\n", RP_HOOK_ID_SUSPEND );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_RAC_VERY_HIGH_PRIORITY: %d\n", RP_HOOK_RAC_VERY_HIGH_PRIORITY );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_RAC_HIGH_PRIORITY: %d\n", RP_HOOK_RAC_HIGH_PRIORITY );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_RAC_MEDIUM_PRIORITY: %d\n", RP_HOOK_RAC_MEDIUM_PRIORITY );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_RAC_LOW_PRIORITY: %d\n", RP_HOOK_RAC_LOW_PRIORITY );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_RAC_VERY_LOW_PRIORITY: %d\n", RP_HOOK_RAC_VERY_LOW_PRIORITY );
-
-#if defined( ADD_LBM_GEOLOCATION )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_DIRECT_RP_ACCESS_GNSS_ALMANAC: %d\n",
-                                 RP_HOOK_ID_DIRECT_RP_ACCESS_GNSS_ALMANAC );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_DIRECT_RP_ACCESS_GNSS: %d\n", RP_HOOK_ID_DIRECT_RP_ACCESS_GNSS );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_DIRECT_RP_ACCESS_WIFI: %d\n", RP_HOOK_ID_DIRECT_RP_ACCESS_WIFI );
-#endif
-
-#if defined( ADD_RELAY_RX )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_RELAY_FORWARD_RXR: %d\n", RP_HOOK_ID_RELAY_FORWARD_RXR );
-#endif
-
-#if defined( ADD_CLASS_B )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_CLASS_B_BEACON: %d\n", RP_HOOK_ID_CLASS_B_BEACON );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_LR1MAC_STACK: %d\n", RP_HOOK_ID_LR1MAC_STACK );
-#else
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_LR1MAC_STACK: %d\n", RP_HOOK_ID_LR1MAC_STACK );
-#endif
-
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_LBT: %d\n", RP_HOOK_ID_LBT );
-
-#if defined( ADD_CSMA )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_CAD: %d\n", RP_HOOK_ID_CAD );
-#endif
-
-#if defined( ADD_CLASS_B )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_CLASS_B_PING_SLOT: %d\n", RP_HOOK_ID_CLASS_B_PING_SLOT );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_TEST_MODE: %d\n", RP_HOOK_ID_TEST_MODE );
-#else
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_TEST_MODE: %d\n", RP_HOOK_ID_TEST_MODE );
-#endif
-
-#if defined( ADD_ALMANAC )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_DIRECT_RP_ACCESS_4_ALMANAC: %d\n", RP_HOOK_ID_DIRECT_RP_ACCESS_4_ALMANAC );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_DIRECT_RP_ACCESS: %d\n", RP_HOOK_ID_DIRECT_RP_ACCESS );
-#else
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_DIRECT_RP_ACCESS: %d\n", RP_HOOK_ID_DIRECT_RP_ACCESS );
-#endif
-
-#if defined( ADD_BLE )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_BLE_RX_BEACON: %d\n", RP_HOOK_ID_BLE_RX_BEACON );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_BLE_TX_BEACON: %d\n", RP_HOOK_ID_BLE_TX_BEACON );
-#endif
-
-#if defined( ADD_RELAY_RX )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_RELAY_RX_CAD: %d\n", RP_HOOK_ID_RELAY_RX_CAD );
-#endif
-
-#if defined( ADD_RELAY_TX )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_RELAY_TX: %d\n", RP_HOOK_ID_RELAY_TX );
-#if defined( ADD_CLASS_C )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_CLASS_C: %d\n", RP_HOOK_ID_CLASS_C );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_MAX: %d\n", RP_HOOK_ID_MAX );
-#else
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_MAX: %d\n", RP_HOOK_ID_MAX );
-#endif
-#else
-#if defined( ADD_CLASS_C )
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_CLASS_C: %d\n", RP_HOOK_ID_CLASS_C );
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_MAX: %d\n", RP_HOOK_ID_MAX );
-#else
-    SMTC_MODEM_HAL_TRACE_PRINTF( "RP_HOOK_ID_MAX: %d\n", RP_HOOK_ID_MAX );
-#endif
-#endif
-}
 static void rp_consumption_statistics_updated( radio_planner_t* rp, const uint8_t hook_id, const uint32_t time )
 {
     uint32_t micro_ampere_radio = 0, micro_ampere_process = 0;

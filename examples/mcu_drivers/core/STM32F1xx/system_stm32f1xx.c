@@ -156,6 +156,9 @@ const uint8_t APBPrescTable[8U] =  {0, 0, 0, 0, 1, 2, 3, 4};
 #endif /* DATA_IN_ExtSRAM */
 #endif /* STM32F100xE || STM32F101xE || STM32F101xG || STM32F103xE || STM32F103xG */
 
+/* SPL SetSysClockToHSE(): 8 MHz crystal as SYSCLK. PLL×9=72 MHz IACCVIOLs on this MCU. */
+static void SetSysClockToHSE(void);
+
 /**
   * @}
   */
@@ -174,16 +177,63 @@ const uint8_t APBPrescTable[8U] =  {0, 0, 0, 0, 1, 2, 3, 4};
   */
 void SystemInit (void)
 {
+  /* Reset RCC to HSI, then HSE 8 MHz × PLL9 = 72 MHz (SPL SystemInit). */
+  RCC->CR |= (uint32_t)0x00000001;
+  RCC->CFGR &= (uint32_t)0xF8FF0000;
+  RCC->CR &= (uint32_t)0xFEF6FFFF;
+  RCC->CR &= (uint32_t)0xFFFBFFFF;
+  RCC->CFGR &= (uint32_t)0xFF80FFFF;
+  RCC->CIR = 0x009F0000U;
+
 #if defined(STM32F100xE) || defined(STM32F101xE) || defined(STM32F101xG) || defined(STM32F103xE) || defined(STM32F103xG)
   #ifdef DATA_IN_ExtSRAM
     SystemInit_ExtMemCtl(); 
   #endif /* DATA_IN_ExtSRAM */
 #endif 
 
+  SetSysClockToHSE();
+  SystemCoreClockUpdate();
+
   /* Configure the Vector Table location -------------------------------------*/
 #if defined(USER_VECT_TAB_ADDRESS)
   SCB->VTOR = VECT_TAB_BASE_ADDRESS | VECT_TAB_OFFSET; /* Vector Table Relocation in Internal SRAM. */
 #endif /* USER_VECT_TAB_ADDRESS */
+}
+
+static void SetSysClockToHSE(void)
+{
+  __IO uint32_t StartUpCounter = 0, HSEStatus = 0;
+
+  RCC->CR |= ((uint32_t)RCC_CR_HSEON);
+  do
+  {
+    HSEStatus = RCC->CR & RCC_CR_HSERDY;
+    StartUpCounter++;
+  } while ( ( HSEStatus == 0U ) && ( StartUpCounter != 0x00050000U ) );
+
+  if ( ( RCC->CR & RCC_CR_HSERDY ) != 0U )
+  {
+    HSEStatus = (uint32_t)0x01;
+  }
+  else
+  {
+    HSEStatus = (uint32_t)0x00;
+  }
+
+  if ( HSEStatus == (uint32_t)0x01 )
+  {
+    FLASH->ACR &= (uint32_t)((uint32_t)~(FLASH_ACR_PRFTBE | FLASH_ACR_LATENCY));
+
+    RCC->CFGR |= (uint32_t)RCC_CFGR_HPRE_DIV1;
+    RCC->CFGR |= (uint32_t)RCC_CFGR_PPRE2_DIV1;
+    RCC->CFGR |= (uint32_t)RCC_CFGR_PPRE1_DIV1;
+
+    RCC->CFGR &= (uint32_t)((uint32_t)~(RCC_CFGR_SW));
+    RCC->CFGR |= (uint32_t)RCC_CFGR_SW_HSE;
+    while ( ( RCC->CFGR & (uint32_t)RCC_CFGR_SWS ) != RCC_CFGR_SWS_HSE )
+    {
+    }
+  }
 }
 
 /**

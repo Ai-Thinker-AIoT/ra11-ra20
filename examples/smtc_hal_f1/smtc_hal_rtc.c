@@ -34,12 +34,13 @@ void hal_rtc_init(void)
 
 uint32_t hal_rtc_get_time_s(void)
 {
-    return sys_tick_ms/1000;
+    return HAL_GetTick( ) / 1000u;
 }
 
 uint32_t hal_rtc_get_time_ms(void)
 {
-    return sys_tick_ms;
+    /* SysTick HAL_IncTick; HAL_SYSTICK_Callback was never called so sys_tick_ms stayed 0. */
+    return HAL_GetTick( );
 }
 
 void hal_rtc_wakeup_timer_set_ms(const int32_t milliseconds)

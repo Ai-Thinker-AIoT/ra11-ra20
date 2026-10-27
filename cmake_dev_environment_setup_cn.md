@@ -292,16 +292,16 @@ Ping-Pong 需要 **两块板角色不同**：
 
 | 设备 | 角色 | 行为 |
 |------|------|------|
-| 设备 A | Manager（默认） | 上电发送 `PING`，等待对方回 `PONG` |
-| 设备 B | Subordinate | 上电先监听，收到 `PING` 后回 `PONG` |
+| 设备 A | Master（默认） | 上电发送 252 字节 `0x55`，等待对方回 252 字节 `0x88` |
+| 设备 B | Slave | 上电先监听，收到 `0x55` 后回 `0x88` |
 
 两端射频参数须一致（频率、SF、BW、编码率、sync word 等），见 `main_ping_pong.h`。
 
-> **不要** 两块板都用默认 Manager 固件，否则双方都发 `PING`、都等 `PONG`，无法正常互通。
+> **不要** 两块板都用默认 Master 固件，否则双方都发 `0x55`、都等 `0x88`，无法正常互通。
 
 ### 5.2 编译命令（纯 CMake）
 
-**步骤 1 — 编译设备 A（Manager，默认）**
+**步骤 1 — 编译设备 A（Master，默认）**
 
 以 Ra-11（`lr1121`）+ `STM32F103CB` 为例：
 
@@ -319,13 +319,13 @@ cmake --build build --target ping_pong
 产物：`build/ping_pong.bin`、`build/ping_pong.hex`。请先保存/烧录到设备 A，例如：
 
 ```bash
-cp build/ping_pong.bin build/ping_pong_manager.bin
-cp build/ping_pong.hex build/ping_pong_manager.hex
+cp build/ping_pong.bin build/ping_pong_master.bin
+cp build/ping_pong.hex build/ping_pong_master.hex
 ```
 
-**步骤 2 — 编译设备 B（Subordinate）**
+**步骤 2 — 编译设备 B（Slave）**
 
-在配置中打开 `-DPING_PONG_START_AS_SUBORDINATE=ON` 后重新编译（需重新 configure）：
+在配置中打开 `-DPING_PONG_START_AS_SLAVE=ON` 后重新编译（需重新 configure）：
 
 ```bash
 rm -rf build
@@ -334,7 +334,7 @@ cmake -S examples -B build \
   -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DBOARD=STM32F103CB \
   -DRAC_RADIO=lr1121 \
-  -DPING_PONG_START_AS_SUBORDINATE=ON
+  -DPING_PONG_START_AS_SLAVE=ON
 
 cmake --build build --target ping_pong
 ```
@@ -344,7 +344,7 @@ cmake --build build --target ping_pong
 **Ra-20（`lr2021`）示例：**
 
 ```bash
-# Manager
+# Master
 rm -rf build
 cmake -S examples -B build \
   -G Ninja \
@@ -355,7 +355,7 @@ cmake -S examples -B build \
 cmake --build build --target ping_pong
 # 保存后烧录设备 A
 
-# Subordinate
+# Slave
 rm -rf build
 cmake -S examples -B build \
   -G Ninja \
@@ -363,7 +363,7 @@ cmake -S examples -B build \
   -DBOARD=STM32F103CB \
   -DRAC_RADIO=lr2021 \
   -DLEGACY_EVK_LR20XX=ON \
-  -DPING_PONG_START_AS_SUBORDINATE=ON
+  -DPING_PONG_START_AS_SLAVE=ON
 cmake --build build --target ping_pong
 # 烧录设备 B
 ```
@@ -437,8 +437,8 @@ st-flash --connect-under-reset write build/ping_pong.bin 0x8000000
 
 建议流程：
 
-1. 设备 A 烧录 **Manager** 固件（未开 `PING_PONG_START_AS_SUBORDINATE`）  
-2. 设备 B 烧录 **Subordinate** 固件（`-DPING_PONG_START_AS_SUBORDINATE=ON`）  
+1. 设备 A 烧录 **Master** 固件（未开 `PING_PONG_START_AS_SLAVE`）  
+2. 设备 B 烧录 **Slave** 固件（`-DPING_PONG_START_AS_SLAVE=ON`）  
 3. 先上电设备 B，再上电设备 A  
 4. 打开串口查看日志，应看到收发成功与计数递增  
 
@@ -637,7 +637,7 @@ st-flash --connect-under-reset write build/hello_lora.bin 0x8000000
 | `-DCMAKE_BUILD_TYPE=` | 优化级别 | `MinSizeRel`（推荐）、`Debug`、`Release` |
 | `-G Ninja` | 生成器 | 也可用 `Unix Makefiles` |
 | `-DLEGACY_EVK_LR20XX=` | LR20xx DIO/板级兼容 | `ON` / `OFF`（仅 lr2021/lr2022） |
-| `-DPING_PONG_START_AS_SUBORDINATE=` | ping_pong 角色 | `OFF`=Manager（默认），`ON`=Subordinate |
+| `-DPING_PONG_START_AS_SLAVE=` | ping_pong 角色 | `OFF`=Master（默认），`ON`=Slave |
 
 ---
 
@@ -659,7 +659,7 @@ A: 本仓库面向 Ai-Thinker 板时请用 `-DBOARD=STM32F103CB`。`NUCLEO_L476`
 A: 该可选示例目录不在本树中。`CMakeLists.txt` 已在源码缺失时跳过该目标；请 `rm -rf build` 后重新配置。
 
 **Q: 两块板 ping-pong 一直 `unexpected payload`**  
-A: 多为两块都烧了默认 Manager 固件。请一块用默认配置编译，另一块加 `-DPING_PONG_START_AS_SUBORDINATE=ON` 后重新 configure 再编译。日志里 `prefix_received='80'` 用十进制打印时对应 ASCII `'P'`（PING/PONG 的首字节）。
+A: 多为两块都烧了默认 Master 固件。请一块用默认配置编译，另一块加 `-DPING_PONG_START_AS_SLAVE=ON` 后重新 configure 再编译。若日志出现 `ERROR: unexpected payload (size=252, first=0x55, expected 252 bytes of 0x88)`，说明接收端也是 master（两端都在发 `0x55`）。
 
 **Q: 新建工程后链接报 `undefined reference to main_xxx`？**  
 A: 检查 `main.c` 是否已 `#elif MAKEFILE_APP == YOUR_APP` 调用 `main_xxx()`，且 `add_example` 的 APP 字符串与 `main.h` 宏一致。

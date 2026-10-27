@@ -1,163 +1,218 @@
 /**
  * @file      smtc_hal_uart.c
- * @brief     UART Hardware Abstraction Layer
+ * @brief     USART1 PA9 TX / PA10 RX, 115200 8N1 — same as llcc68 HALUart1Init
+ *
+ * Clock must already be final (SystemInit SetSysClockTo72). Baud uses PCLK2
+ * from RCC registers, matching SPL USART_Init / RCC_GetClocksFreq.
  */
 #include <string.h>
 #include "smtc_hal_uart.h"
-#include "stm32f1xx_hal.h"
-#include "modem_pinout.h"
-#include "smtc_hal_mcu.h"
+#include "stm32f1xx.h"
+#include "stm32f1xx_hal_uart.h"
 #include "ai_ringbuff.h"
-/*
- * -----------------------------------------------------------------------------
- * --- 私有变量 ----------------------------------------------------------------
- */
-
-static UART_HandleTypeDef huart1;
-static uint8_t g_rx_buffer[256];
-static uint8_t g_rx_index = 0;
 
 #define TRACE_UART_RING_SIZE 256
 static char trace_uart_ring_buf[TRACE_UART_RING_SIZE];
-
-/* axk_cmd_test overrides this with a larger buffer in cmd_parser.c */
 __attribute__( ( weak ) ) ring_buff_t sg_uart_ring_buff;
 
-static void trace_uart_ring_buff_init( void )
+#ifndef HSE_VALUE
+#define HSE_VALUE 8000000U
+#endif
+#ifndef HSI_VALUE
+#define HSI_VALUE 8000000U
+#endif
+
+/* SPL RCC_GetClocksFreq PCLK2 (USART1 clock). */
+static uint32_t uart_pclk2_hz( void )
 {
+    uint32_t tmp;
+    uint32_t pllmull;
+    uint32_t sysclk;
+    uint32_t hclk;
+    static const uint8_t ahb_shift[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9 };
+    static const uint8_t apb_shift[8]  = { 0, 0, 0, 0, 1, 2, 3, 4 };
+
+    tmp = RCC->CFGR & RCC_CFGR_SWS;
+    if( tmp == RCC_CFGR_SWS_HSE )
+    {
+        sysclk = HSE_VALUE;
+    }
+    else if( tmp == RCC_CFGR_SWS_PLL )
+    {
+        pllmull = ( ( RCC->CFGR & RCC_CFGR_PLLMULL ) >> 18 ) + 2u;
+        if( ( RCC->CFGR & RCC_CFGR_PLLSRC ) == 0u )
+        {
+            sysclk = ( HSI_VALUE >> 1 ) * pllmull;
+        }
+        else if( ( RCC->CFGR & RCC_CFGR_PLLXTPRE ) != 0u )
+        {
+            sysclk = ( HSE_VALUE >> 1 ) * pllmull;
+        }
+        else
+        {
+            sysclk = HSE_VALUE * pllmull;
+        }
+    }
+    else
+    {
+        sysclk = HSI_VALUE;
+    }
+
+    hclk = sysclk >> ahb_shift[( RCC->CFGR & RCC_CFGR_HPRE ) >> 4];
+    return hclk >> apb_shift[( RCC->CFGR & RCC_CFGR_PPRE2 ) >> 11];
+}
+
+static void uart1_poll_putc( char c )
+{
+    while( ( USART1->SR & USART_SR_TXE ) == 0u )
+    {
+    }
+    USART1->DR = ( uint16_t )( ( uint8_t ) c );
+}
+
+static void uart1_hw_init( void )
+{
+    volatile uint32_t dummy;
+    uint32_t          pclk;
+    uint32_t          brr;
+
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;
+    dummy = RCC->APB2ENR;
+    ( void ) dummy;
+
+    /* USART_DeInit equivalent */
+    USART1->CR1 = 0;
+    USART1->CR2 = 0;
+    USART1->CR3 = 0;
+
+    /* PA9 AF_PP 50 MHz (USART1_TX), PA10 IPU (USART1_RX) — HALUart1Init */
+    GPIOA->CRH &= ~( 0xFFu << 4 );
+    GPIOA->CRH |= ( 0x8Bu << 4 );
+    GPIOA->ODR |= ( 1u << 10 );
+
+    pclk = uart_pclk2_hz( );
+    brr  = UART_BRR_SAMPLING16( pclk, 115200u );
+    if( brr < 16u )
+    {
+        brr = 16u;
+    }
+    USART1->BRR = brr;
+    USART1->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
+}
+
+void trace_uart_disable( void )
+{
+    while( ( USART1->SR & USART_SR_TC ) == 0u )
+    {
+    }
+    USART1->CR1 = 0;
+}
+
+void trace_uart_put_hex32( uint32_t value )
+{
+    static const char hex[] = "0123456789ABCDEF";
+    int               i;
+    uart1_poll_putc( '0' );
+    uart1_poll_putc( 'x' );
+    for( i = 7; i >= 0; i-- )
+    {
+        uart1_poll_putc( hex[( value >> ( i * 4 ) ) & 0xFu] );
+    }
+}
+
+void early_uart_boot_banner( void )
+{
+    uart1_hw_init( );
+    trace_uart_tx_string( "\r\nBOOT USART1 PA9/PA10 115200\r\n" );
+}
+
+void trace_uart_put_dec( uint32_t value )
+{
+    char     buf[10];
+    uint32_t n = 0;
+    if( value == 0u )
+    {
+        uart1_poll_putc( '0' );
+        return;
+    }
+    while( value > 0u )
+    {
+        buf[n++] = ( char )( '0' + ( value % 10u ) );
+        value /= 10u;
+    }
+    while( n > 0u )
+    {
+        uart1_poll_putc( buf[--n] );
+    }
+}
+
+void trace_uart_set_pclk( uint32_t pclk_hz )
+{
+    ( void ) pclk_hz;
+    uart1_hw_init( );
+}
+
+void trace_uart_init( void )
+{
+    uart1_hw_init( );
     if( sg_uart_ring_buff.buffer == NULL )
     {
         ring_buff_init( &sg_uart_ring_buff, trace_uart_ring_buf, TRACE_UART_RING_SIZE );
     }
 }
 
-/*
- * -----------------------------------------------------------------------------
- * --- 公共API实现 -------------------------------------------------------------
- */
-
-void trace_uart_init(void)
+void trace_uart_deinit( void )
 {
-    huart1.Instance                    = USART1;
-    huart1.Init.BaudRate               = 115200;
-    huart1.Init.WordLength             = UART_WORDLENGTH_8B;
-    huart1.Init.StopBits               = UART_STOPBITS_1;
-    huart1.Init.Parity                 = UART_PARITY_NONE;
-    huart1.Init.Mode                   = UART_MODE_TX | UART_MODE_RX;
-    huart1.Init.HwFlowCtl              = UART_HWCONTROL_NONE;
-    huart1.Init.OverSampling           = UART_OVERSAMPLING_16;
-    
-    if(HAL_UART_Init(&huart1) != HAL_OK)
+    USART1->CR1 = 0;
+}
+
+void trace_uart_tx( uint8_t* buff, uint16_t len )
+{
+    uint16_t i;
+    if( buff == NULL )
     {
-        mcu_panic();
+        return;
     }
-
-    trace_uart_ring_buff_init( );
-    
-    // 清空接收缓冲区
-    memset(g_rx_buffer, 0, sizeof(g_rx_buffer));
-    g_rx_index = 0;
-
-    // 启动中断接收
-    if(HAL_UART_Receive_IT(&huart1, &g_rx_buffer[g_rx_index], 1) != HAL_OK)
+    for( i = 0; i < len; i++ )
     {
-        mcu_panic();
+        uart1_poll_putc( ( char ) buff[i] );
     }
 }
 
-void trace_uart_deinit(void)
+void trace_uart_tx_string( const char* str )
 {
-    HAL_UART_AbortReceive_IT(&huart1);
-    HAL_UART_DeInit(&huart1);
-}
-
-void trace_uart_tx(uint8_t* buff, uint16_t len)
-{
-    HAL_UART_Transmit(&huart1, buff, len, 0xffff);
-}
-
-void trace_uart_tx_string(const char* str)
-{
-    trace_uart_tx((uint8_t*)str, strlen(str));
-}
-
-/*
- * -----------------------------------------------------------------------------
- * --- 中断回调 ----------------------------------------------------------------
- */
-
-void USART1_IRQHandler(void)
-{
-  HAL_UART_IRQHandler(&huart1);
-}
-
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef* huart)
-{
-    if(huart->Instance == USART1)
+    if( str == NULL )
     {
-        // 获取接收到的字符
-        char rx_char = g_rx_buffer[g_rx_index];
-        
-        ring_buff_push_data(&sg_uart_ring_buff, &rx_char, 1);
-        
-        // 继续接收下一个字符（使用同一个缓冲区位置）
-        HAL_UART_Receive_IT(huart, &g_rx_buffer[g_rx_index], 1);
+        return;
+    }
+    while( *str != '\0' )
+    {
+        uart1_poll_putc( *str++ );
     }
 }
 
-void HAL_UART_ErrorCallback(UART_HandleTypeDef* huart)
+void USART1_IRQHandler( void )
 {
-    if(huart->Instance == USART1)
-    {
-        __HAL_UART_CLEAR_OREFLAG(huart);
-        __HAL_UART_CLEAR_NEFLAG(huart);
-        __HAL_UART_CLEAR_PEFLAG(huart);
-        
-        // 重新启动接收
-        HAL_UART_Receive_IT(huart, &g_rx_buffer[g_rx_index], 1);
-    }
+    ( void ) USART1->SR;
+    ( void ) USART1->DR;
 }
 
-void HAL_UART_MspInit(UART_HandleTypeDef* huart)
+bool trace_uart_is_command_available( void )
 {
-    GPIO_InitTypeDef GPIO_InitStruct;
-    
-    if(huart->Instance == USART1)
-    {
-        __HAL_RCC_USART1_CLK_ENABLE();
-        __HAL_RCC_GPIOA_CLK_ENABLE();
-        
-        HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);
-        HAL_NVIC_EnableIRQ(USART1_IRQn);
-        
-        // 配置TX和RX引脚
-        uint16_t tx_pin = DEBUG_UART_TX & 0x0F;
-        uint16_t rx_pin = DEBUG_UART_RX & 0x0F;
-        
-        GPIO_InitStruct.Pin       = (1 << tx_pin);
-        GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull      = GPIO_NOPULL;
-        GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_HIGH;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-        
-        GPIO_InitStruct.Pin       = (1 << rx_pin);
-        GPIO_InitStruct.Mode      = GPIO_MODE_INPUT;
-        GPIO_InitStruct.Pull      = GPIO_PULLUP;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-    }
-    else
-    {
-        mcu_panic();
-    }
+    return false;
 }
 
-void HAL_UART_MspDeInit(UART_HandleTypeDef* huart)
+void trace_uart_process_commands( void ) {}
+
+void hw_modem_uart_init( void ) {}
+void hw_modem_uart_deinit( void ) {}
+void hw_modem_uart_dma_start_rx( uint8_t* buff, uint16_t size )
 {
-    if(huart->Instance == USART1)
-    {
-        __HAL_RCC_USART1_CLK_DISABLE();
-        HAL_NVIC_DisableIRQ(USART1_IRQn);
-        HAL_GPIO_DeInit(GPIOA, DEBUG_UART_TX);
-        HAL_GPIO_DeInit(GPIOA, DEBUG_UART_RX);
-    }
+    ( void ) buff;
+    ( void ) size;
+}
+void hw_modem_uart_dma_stop_rx( void ) {}
+void hw_modem_uart_tx( uint8_t* buff, uint8_t len )
+{
+    trace_uart_tx( buff, len );
 }

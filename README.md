@@ -4,10 +4,9 @@
 
 > **USP RELEASE v1.0.0**
 
-<<<<<<< HEAD
-This repository packages the Semtech USP stack for Ai-Thinker Ra-11/Ra-20 module development. For the shortest verified path, use `./build.sh lr1121 ping_pong`; it builds the STM32F103CB + LR1121 ping-pong firmware in `build-local/`. The committed `build/` directory is historical output and may contain cache paths from another machine.
-=======
-> **Chinese documentation:** [README_cn.md](README_cn.md)
+This repository packages the Semtech USP stack for Ai-Thinker Ra-11/Ra-20 module development. For the shortest verified path, use `./build.sh lr2012 ping_pong` (Ra-20) or `./build.sh lr1121 ping_pong` (Ra-11); both build STM32F103CB ping-pong firmware in `build-local/`. The committed `build/` directory is historical output and may contain cache paths from another machine.
+
+> **Chinese documentation:** [README.zh.md](README.zh.md) · [README_cn.md](README_cn.md)
 
 ---
 
@@ -28,7 +27,6 @@ This repository packages the Semtech USP stack for Ai-Thinker Ra-11/Ra-20 module
 > Outputs: `build/ping_pong.bin`, `build/ping_pong.hex`
 
 ---
->>>>>>> 1a37ac2 (add environment_setup)
 
 ## Overview
 
@@ -318,6 +316,173 @@ openocd -f interface/stlink.cfg -f target/stm32l0_dual_bank.cfg -c "adapter seri
 ```
 
 Note : Not all examples are compiling on NUCLEO-L073RZ. Only periodical_uplink was tested.
+
+## WSL2: Map ST-LINK and USB-UART, Query Devices, Flash
+
+WSL2 does not see Windows USB devices by default. ST-LINK probes and USB-UART
+adapters must first be attached to WSL with
+[usbipd-win](https://github.com/dorssel/usbipd-win), then used from Linux with
+`st-info`, `st-flash`, or a serial terminal. The examples below assume Windows
+10/11, WSL2, and Ubuntu 22.04/24.04.
+
+### 1. Install usbipd-win and attach the devices (Windows)
+
+Open an Administrator PowerShell:
+
+```powershell
+winget install --interactive --exact dorssel.usbipd-win
+wsl -l -v
+usbipd --version
+usbipd list
+```
+
+`usbipd list` prints `BUSID`, `VID:PID`, device name, and state. ST-LINK
+appears as `STMicroelectronics ST-LINK/V2`, `ST-LINK/V2-1`, or `ST-LINK/V3`;
+USB-UART adapters appear as `USB-SERIAL CH340`, `CP210x`, `FTDI`, and similar.
+
+`bind` each device once; the binding survives reboots. Re-run `attach` after
+replugging a device or restarting WSL:
+
+```powershell
+usbipd bind --busid 2-2          # once per device
+usbipd bind --busid 3-1
+usbipd attach --wsl --busid 2-2  # after every replug or WSL restart
+usbipd attach --wsl --busid 3-1
+usbipd attach --wsl --busid 2-2 --auto-attach
+usbipd detach --busid 2-2
+```
+
+Replace `2-2`/`3-1` with the actual BUSIDs. `STATE` must show `Attached`
+before WSL can use the device.
+
+### 2. Install the WSL-side tools
+
+```bash
+sudo apt update
+sudo apt install -y linux-tools-generic hwdata usbutils stlink-tools python3-serial
+```
+
+If `usbip` is not on `PATH`:
+
+```bash
+sudo update-alternatives --install /usr/local/bin/usbip usbip \
+  "$(ls /usr/lib/linux-tools/*/usbip | tail -n1)" 20
+usbip version
+```
+
+Confirm the devices reached WSL:
+
+```bash
+lsusb                                   # ST-LINK: 0483:3748 / 374b / 374e
+ls -l /dev/ttyUSB* /dev/ttyACM*         # USB-UART device nodes
+dmesg | tail -20
+```
+
+### 3. Query mapped devices (index + serial number)
+
+`build.sh devices` lists the ST-LINK probes and USB serial ports that are
+currently available inside WSL. Each entry includes a 1-based index and the
+device serial number:
+
+```bash
+./build.sh devices          # both ST-LINK and USB-UART
+./build.sh devices stlink   # ST-LINK only
+./build.sh devices uart     # USB-UART only
+```
+
+Example output:
+
+```text
+ST-LINK  index=1  serial=0671FF495648807567102644  version=V2J38S7
+ST-LINK  index=2  serial=066DFF515055657867152019  version=V3J7M3
+UART     index=1  serial=0001  device=/dev/ttyUSB0  description=USB-SERIAL CH340
+```
+
+- `index` starts at 1 and is only used to select a device.
+- `serial` is the device serial number. ST-LINK serials can be passed directly
+  to `st-flash --serial` or selected by index with `./build.sh flash --stlink`.
+- UART entries also show the device node (`/dev/ttyUSB*` or `/dev/ttyACM*`).
+- Only USB serial ports are listed by default; add `--all` to include WSL's
+  virtual `/dev/ttyS*` ports.
+
+For scripts:
+
+```bash
+./build.sh devices stlink --index 1 --serial-only   # print one ST-LINK serial
+./build.sh devices uart --index 1 --device-only     # print one UART node
+./build.sh devices --json                           # machine-readable output
+```
+
+The underlying commands are `st-info --probe` for ST-LINK and
+`python3 -m serial.tools.list_ports -v` for USB-UART. If the output says
+`No ST-LINK probes found.`, check that `usbipd list` shows `Attached` and that
+`lsusb` lists the probe inside WSL.
+
+### 4. Open the mapped UART
+
+Add the current user to the `dialout` group, then restart WSL with
+`wsl --shutdown` from Windows:
+
+```bash
+sudo usermod -aG dialout "$USER"
+# temporary alternative:
+sudo chmod 666 /dev/ttyUSB0
+
+python3 -m serial.tools.miniterm /dev/ttyUSB0 115200
+# or
+minicom -D /dev/ttyUSB0 -b 115200
+```
+
+### 5. Flash a specific ST-LINK
+
+`build.sh flash` wraps
+`st-flash --connect-under-reset write <image> <address>` and accepts either the
+index from `build.sh devices stlink` or a full serial number:
+
+```bash
+# Select the first mapped ST-LINK by index
+./build.sh flash build-master/ping_pong.bin --stlink 1
+
+# Select by full serial number
+./build.sh flash build-master/ping_pong.bin \
+  --stlink 0671FF495648807567102644
+
+# Explicit flash address (default: 0x08000000)
+./build.sh flash build-master/ping_pong.bin 0x08000000 --stlink 2
+
+# Flash the slave image through the second probe
+./build.sh flash build-slave/ping_pong.bin --stlink 2
+```
+
+The command above is equivalent to:
+
+```bash
+st-flash --connect-under-reset --serial 0671FF495648807567102644 \
+  write build-master/ping_pong.bin 0x08000000
+```
+
+The serial can also be stored in the CMake cache, after which the regular
+`flash_<target>` target uses it:
+
+```bash
+cmake -S examples -B build-master -G Ninja \
+  -DCMAKE_BUILD_TYPE=MinSizeRel \
+  -DBOARD=STM32F103CB \
+  -DRAC_RADIO=lr2012 \
+  -DLEGACY_EVK_LR20XX=OFF \
+  -DSTLINK_SERIAL=0671FF495648807567102644
+
+cmake --build build-master --target flash_ping_pong
+```
+
+Re-run `cmake` with a new `-DSTLINK_SERIAL=<serial>` when switching probes, or
+pass `--stlink` to `build.sh flash` each time.
+
+> `--serial`/`--stlink` selects the probe only; it does not change the flash
+> address. `0x08000000` is the STM32F103 Flash start address. Always select a
+> probe when several ST-LINKs are connected. A short numeric `--stlink` value is
+> treated as an index; a full serial number is used as-is. If st-flash reports
+> `LIBUSB_ERROR_ACCESS`, run it through `sudo` or fix the WSL udev permissions.
 
 ## Samples
 

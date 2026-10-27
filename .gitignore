@@ -1,1 +1,4 @@
 build-local/
+build-master/
+build-slave/
+build/

@@ -68,6 +68,11 @@ extern "C" {
 
 void hw_modem_uart_init( void );
 void trace_uart_init( void );
+void early_uart_boot_banner( void );
+void trace_uart_put_hex32( uint32_t value );
+void trace_uart_put_dec( uint32_t value );
+void trace_uart_set_pclk( uint32_t pclk_hz );
+void trace_uart_disable( void );
 
 void hw_modem_uart_deinit( void );
 void trace_uart_deinit( void );

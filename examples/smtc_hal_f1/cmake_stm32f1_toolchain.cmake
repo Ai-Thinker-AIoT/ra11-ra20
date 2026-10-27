@@ -20,8 +20,8 @@ set(MCU_DRIVERS_DIR ${CMAKE_CURRENT_LIST_DIR}/../mcu_drivers)
 set(BOARD_LDSCRIPT ${MCU_DRIVERS_DIR}/core/STM32F1xx/STM32F103XB_FLASH.ld)
 
 set(C_FLAGS_COMMON "\
--mcpu=cortex-m3 -mthumb -mabi=aapcs -fno-builtin \
--fno-unroll-loops -ffast-math -ftree-vectorize -fomit-frame-pointer \
+-mcpu=cortex-m3 -mthumb -mabi=aapcs -mno-unaligned-access -fno-builtin \
+-fno-unroll-loops -fomit-frame-pointer \
 -fdata-sections -ffunction-sections -falign-functions=4 \
 -DSTM32F103xB -DUSE_HAL_DRIVER \
 "

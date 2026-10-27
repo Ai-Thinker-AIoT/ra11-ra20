@@ -292,16 +292,16 @@ Ping-Pong requires **two boards with different roles**:
 
 | Device | Role | Behavior |
 |------|------|------|
-| Device A | Manager (default) | Sends `PING` on power-up, waits for `PONG` from the other side |
-| Device B | Subordinate | Listens on power-up, replies with `PONG` after receiving `PING` |
+| Device A | Master (default) | Sends 252 bytes of `0x55` on power-up, waits for 252 bytes of `0x88` from the other side |
+| Device B | Slave | Listens on power-up, replies with 252 bytes of `0x88` after receiving `0x55` |
 
 Radio parameters must match on both sides (frequency, SF, BW, coding rate, sync word, etc.); see `main_ping_pong.h`.
 
-> **Do not** flash default Manager firmware on both boards; otherwise both sides send `PING` and wait for `PONG`, and communication will not work.
+> **Do not** flash default Master firmware on both boards; otherwise both sides send `0x55` and wait for `0x88`, and communication will not work.
 
 ### 5.2 Build Commands (Pure CMake)
 
-**Step 1 — Build Device A (Manager, default)**
+**Step 1 — Build Device A (Master, default)**
 
 Example for Ra-11 (`lr1121`) + `STM32F103CB`:
 
@@ -319,13 +319,13 @@ cmake --build build --target ping_pong
 Artifacts: `build/ping_pong.bin`, `build/ping_pong.hex`. Save/flash to Device A first, for example:
 
 ```bash
-cp build/ping_pong.bin build/ping_pong_manager.bin
-cp build/ping_pong.hex build/ping_pong_manager.hex
+cp build/ping_pong.bin build/ping_pong_master.bin
+cp build/ping_pong.hex build/ping_pong_master.hex
 ```
 
-**Step 2 — Build Device B (Subordinate)**
+**Step 2 — Build Device B (Slave)**
 
-Enable `-DPING_PONG_START_AS_SUBORDINATE=ON` in configuration and rebuild (re-configure required):
+Enable `-DPING_PONG_START_AS_SLAVE=ON` in configuration and rebuild (re-configure required):
 
 ```bash
 rm -rf build
@@ -334,7 +334,7 @@ cmake -S examples -B build \
   -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DBOARD=STM32F103CB \
   -DRAC_RADIO=lr1121 \
-  -DPING_PONG_START_AS_SUBORDINATE=ON
+  -DPING_PONG_START_AS_SLAVE=ON
 
 cmake --build build --target ping_pong
 ```
@@ -344,7 +344,7 @@ Artifacts are still `build/ping_pong.bin` / `.hex`; flash to Device B.
 **Ra-20 (`lr2021`) example:**
 
 ```bash
-# Manager
+# Master
 rm -rf build
 cmake -S examples -B build \
   -G Ninja \
@@ -355,7 +355,7 @@ cmake -S examples -B build \
 cmake --build build --target ping_pong
 # Save and flash to Device A
 
-# Subordinate
+# Slave
 rm -rf build
 cmake -S examples -B build \
   -G Ninja \
@@ -363,7 +363,7 @@ cmake -S examples -B build \
   -DBOARD=STM32F103CB \
   -DRAC_RADIO=lr2021 \
   -DLEGACY_EVK_LR20XX=ON \
-  -DPING_PONG_START_AS_SUBORDINATE=ON
+  -DPING_PONG_START_AS_SLAVE=ON
 cmake --build build --target ping_pong
 # Flash to Device B
 ```
@@ -437,8 +437,8 @@ st-flash --connect-under-reset write build/ping_pong.bin 0x8000000
 
 Recommended workflow:
 
-1. Flash **Manager** firmware to Device A (without `PING_PONG_START_AS_SUBORDINATE`)  
-2. Flash **Subordinate** firmware to Device B (`-DPING_PONG_START_AS_SUBORDINATE=ON`)  
+1. Flash **Master** firmware to Device A (without `PING_PONG_START_AS_SLAVE`)  
+2. Flash **Slave** firmware to Device B (`-DPING_PONG_START_AS_SLAVE=ON`)  
 3. Power on Device B first, then Device A  
 4. Open serial port to view logs; you should see successful TX/RX and incrementing counters  
 
@@ -637,7 +637,7 @@ st-flash --connect-under-reset write build/hello_lora.bin 0x8000000
 | `-DCMAKE_BUILD_TYPE=` | Optimization level | `MinSizeRel` (recommended), `Debug`, `Release` |
 | `-G Ninja` | Generator | Can also use `Unix Makefiles` |
 | `-DLEGACY_EVK_LR20XX=` | LR20xx DIO/board compatibility | `ON` / `OFF` (lr2021/lr2022 only) |
-| `-DPING_PONG_START_AS_SUBORDINATE=` | ping_pong role | `OFF`=Manager (default), `ON`=Subordinate |
+| `-DPING_PONG_START_AS_SLAVE=` | ping_pong role | `OFF`=Master (default), `ON`=Slave |
 
 ---
 
@@ -659,7 +659,7 @@ A: For Ai-Thinker boards in this repository, use `-DBOARD=STM32F103CB`. `NUCLEO_
 A: That optional example directory is not in this tree. `CMakeLists.txt` skips that target when source is missing; run `rm -rf build` and re-configure.
 
 **Q: Two boards ping-pong always show `unexpected payload`**  
-A: Usually both boards have default Manager firmware. Build one with default configuration and the other with `-DPING_PONG_START_AS_SUBORDINATE=ON`, then re-configure and rebuild. In logs, `prefix_received='80'` printed in decimal corresponds to ASCII `'P'` (first byte of PING/PONG).
+A: Usually both boards have default Master firmware. Build one with default configuration and the other with `-DPING_PONG_START_AS_SLAVE=ON`, then re-configure and rebuild. A log such as `ERROR: unexpected payload (size=252, first=0x55, expected 252 bytes of 0x88)` means the receiver is also acting as a master (both ends send `0x55`).
 
 **Q: After creating new project, link error `undefined reference to main_xxx`?**  
 A: Check that `main.c` has `#elif MAKEFILE_APP == YOUR_APP` calling `main_xxx()`, and that the APP string in `add_example` matches the macro in `main.h`.

@@ -167,7 +167,6 @@ static void periodic_tx( void )
 
 static void pre_periodic_callback( void )
 {
-    PERIODIC_PRINT( "usp/rac: transaction is starting\n" );
     set_led( SMTC_PF_LED_TX, true );
 }
 

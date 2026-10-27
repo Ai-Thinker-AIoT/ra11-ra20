@@ -1,7 +1,7 @@
 /**
  * @file      main_ping_pong.c
  *
- * @brief     Simple example combining ping-pong and periodic uplink for LR1110 or LR1120 chip
+ * @brief     Simple ping-pong example for LR2012/LR2021 (LR20xx) or LR1121 radio
  *
  * The Clear BSD License
  * Copyright Semtech Corporation 2025. All rights reserved.
@@ -42,6 +42,7 @@
 #include "main_ping_pong.h"
 
 #include "modem_pinout.h"
+#include "radio_planner.h"
 #include "smtc_hal_gpio.h"
 #include "smtc_hal_mcu.h"
 #include "smtc_hal_watchdog.h"
@@ -70,6 +71,18 @@ void main_ping_pong( void )
     while( true )
     {
         hal_watchdog_reload( );
+
+        // Fallback for a missed rising edge on the radio IRQ line.  The radio
+        // keeps DIO9 high until its IRQ status is read, so sampling the level
+        // here lets the planner recover instead of waiting for the 128 s
+        // failsafe (or the watchdog) when the EXTI edge is lost.
+        if( ( smtc_rac_is_irq_flag_pending( ) == false ) &&
+            ( rp_radio_is_free( smtc_rac_get_rp( ) ) == false ) &&
+            ( hal_gpio_get_value( RADIO_DIOX ) != 0 ) )
+        {
+            rp_radio_irq_callback( smtc_rac_get_rp( ) );
+        }
+
         smtc_rac_run_engine( );
         // Tight loop (matching axk_cmd_example) to ensure radio_planner and DIO IRQs are serviced promptly.
         // Long sleep was removed because it starves the planner and can trigger watchdog reset during scheduled TX/RX.
