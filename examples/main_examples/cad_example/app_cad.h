@@ -54,15 +54,15 @@
 #define TYPE_OF_CAD RAL_LORA_CAD_ONLY  // perform CAD and stop the radio
 #endif                                 // !defined( TYPE_OF_CAD )
 
-#define FREQ_IN_HZ 868100000
+#define FREQ_IN_HZ 868123000
 
-#define LORA_SYNCWORD 0x34
-#define LORA_SPREADING_FACTOR RAL_LORA_SF12
+#define LORA_SYNCWORD 0x12
+#define LORA_SPREADING_FACTOR RAL_LORA_SF9
 #define LORA_BANDWIDTH RAL_LORA_BW_125_KHZ
-#define LORA_CODING_RATE RAL_LORA_CR_4_5
+#define LORA_CODING_RATE RAL_LORA_CR_4_6
 #define LORA_IQ false
-#define TX_OUTPUT_POWER_DBM 14
-#define PAYLOAD_SIZE 12
+#define TX_OUTPUT_POWER_DBM 15
+#define PAYLOAD_SIZE 252
 #define LORA_PREAMBLE_LENGTH 255
 #define LORA_CRC true
 #define LORA_PKT_LEN_MODE RAL_LORA_PKT_EXPLICIT
@@ -90,12 +90,12 @@
 void cad_init( void );
 
 /**
- * @brief Determine and execute CAD actions upon button press
+ * @brief Start periodic CAD detection
  *
  * Typical actions are:
- * - if radio not currently in used and has no scheduled tasks: scheduled a CAD operation
+ * - if radio not currently in used and has no scheduled tasks: schedule a CAD operation
  * - otherwise: print a message indicating the radio is busy
  */
-void cad_on_button_press( void );
+void cad_start( void );
 
 #endif  // APP_CAD_H

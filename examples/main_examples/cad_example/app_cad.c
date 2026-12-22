@@ -99,8 +99,10 @@ static uint8_t  cad_buffer[255]    = { 0 };
 
 /**
  * @brief Schedule CAD actions in RAC
+ *
+ * @param [in] delay_ms Delay before starting the CAD operation
  */
-static void schedule_cad( void );
+static void schedule_cad( uint32_t delay_ms );
 
 /**
  * @brief Called after the radio transaction.
@@ -128,7 +130,7 @@ void cad_init( void )
     // Register direct radio access from RAC
     cad.radio_access_id = SMTC_SW_PLATFORM( smtc_rac_open_radio( RAC_VERY_HIGH_PRIORITY ) );
     cad.transaction     = smtc_rac_get_context( cad.radio_access_id );
-    CAD_PRINT( "CAD initialized - press button to start CAD operation\n" );
+    CAD_PRINT( "CAD initialized - starting CAD detection\n" );
     cad.transaction->scheduler_config.callback_post_radio_transaction = post_cad_callback;
     cad.transaction->scheduler_config.scheduling                      = SMTC_RAC_ASAP_TRANSACTION;
     cad.transaction->scheduler_config.callback_pre_radio_transaction  = pre_cad_callback;
@@ -168,7 +170,7 @@ void cad_init( void )
     last_cad_positive  = 0;
 }
 
-void cad_on_button_press( void )
+void cad_start( void )
 {
     if( cad.is_running )
     {
@@ -176,7 +178,7 @@ void cad_on_button_press( void )
     }
     else
     {
-        schedule_cad( );
+        schedule_cad( 0 );
         cad.is_running = true;
     }
 }
@@ -238,12 +240,12 @@ static void post_cad_callback( rp_status_t status )
         break;
     }
 
-    schedule_cad( );
+    schedule_cad( CAD_DELAY_MS );
 }
 
-void schedule_cad( void )
+static void schedule_cad( uint32_t delay_ms )
 {
-    cad.transaction->scheduler_config.start_time_ms    = smtc_modem_hal_get_time_in_ms( ) + CAD_DELAY_MS;
+    cad.transaction->scheduler_config.start_time_ms    = smtc_modem_hal_get_time_in_ms( ) + delay_ms;
     cad.transaction->scheduler_config.duration_time_ms = CAD_DURATION_MS;
 
     smtc_rac_return_code_t return_code = SMTC_SW_PLATFORM( smtc_rac_submit_radio_transaction( cad.radio_access_id ) );

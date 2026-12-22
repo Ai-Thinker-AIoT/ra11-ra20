@@ -2,6 +2,10 @@
 
 本文档为英文版说明的中文翻译与补充，方便中文用户快速上手。
 
+> 面向 **Ra-11 / Ra-11H（LR1121）+ STM32F103C8T6** 的专用说明（含 C8T6 板型选择、
+> 主从配置、成功日志和排查清单）见仓库根目录
+> [`Ra-11_Ra-11H_application.md`](../../../Ra-11_Ra-11H_application.md)。
+
 ## 项目简介
 
 本示例演示了在 STM32F103CBT6 开发板上，使用 Semtech Radio Access Controller (RAC) 驱动 LR2012 / LR2021 / LR2022（LR20xx）或 LR1121 射频芯片实现 LoRa 双向 Ping-Pong 通信。
@@ -169,20 +173,24 @@ STM32_Programmer_CLI -c port=SWD sn=<ST-LINK序列号> -w build/ping_pong.bin 0x
 
 角色在编译时通过 `PING_PONG_START_AS_SLAVE` 指定，默认 `0`（master）。两块板必须分别编译并烧录不同角色的固件，建议使用不同构建目录。
 
+lr2012芯片驱动固件编译方法：
 - **master（主控端，默认）**：不传该参数，或显式传 `OFF/0`；启动后立即发送 252 字节 `0x55`
   ```bash
-  cmake -S examples -B build-master -G Ninja \
-    -DCMAKE_BUILD_TYPE=MinSizeRel \
-    -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF
-  cmake --build build-master --target ping_pong
+rm -rf build-lr2012-master && cmake -S examples -B build-lr2012-master -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF && cmake --build build-lr2012-master --target ping_pong
   ```
 - **slave（从属端）**：传 `ON/1`；仅监听，收到 master 的 252 字节 `0x55` 后回复 252 字节 `0x88`
   ```bash
-  cmake -S examples -B build-slave -G Ninja \
-    -DCMAKE_BUILD_TYPE=MinSizeRel \
-    -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF \
-    -DPING_PONG_START_AS_SLAVE=ON
-  cmake --build build-slave --target ping_pong
+rm -rf build-lr2012-slave && cmake -S examples -B build-lr2012-slave -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DBOARD=STM32F103CB -DRAC_RADIO=lr2012 -DLEGACY_EVK_LR20XX=OFF -DPING_PONG_START_AS_SLAVE=ON && cmake --build build-lr2012-slave --target ping_pong
+  ```
+
+lr2021芯片驱动固件编译方法：
+- **master（主控端，默认）**：不传该参数，或显式传 `OFF/0`；启动后立即发送 252 字节 `0x55`
+  ```bash
+rm -rf build-lr2021-master && cmake -S examples -B build-lr2021-master -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DBOARD=STM32F103CB -DRAC_RADIO=lr2021 -DLEGACY_EVK_LR20XX=OFF && cmake --build build-lr2021-master --target ping_pong
+  ```
+- **slave（从属端）**：传 `ON/1`；仅监听，收到 master 的 252 字节 `0x55` 后回复 252 字节 `0x88`
+  ```bash
+rm -rf build-lr2021-slave && cmake -S examples -B build-lr2021-slave -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DBOARD=STM32F103CB -DRAC_RADIO=lr2021 -DLEGACY_EVK_LR20XX=OFF -DPING_PONG_START_AS_SLAVE=ON && cmake --build build-lr2021-slave --target ping_pong
   ```
 
 使用 `build.sh` 时：

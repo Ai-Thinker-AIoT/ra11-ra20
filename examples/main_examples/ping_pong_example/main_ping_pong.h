@@ -52,11 +52,11 @@
  */
 
 #ifndef RF_FREQ_IN_HZ
-#define RF_FREQ_IN_HZ 470100000
+#define RF_FREQ_IN_HZ 868123000
 #endif
 
 #ifndef TX_OUTPUT_POWER_DBM
-#define TX_OUTPUT_POWER_DBM 14
+#define TX_OUTPUT_POWER_DBM 15
 #endif
 
 #ifndef LORA_SPREADING_FACTOR
@@ -68,11 +68,11 @@
 #endif
 
 #ifndef LORA_CODING_RATE
-#define LORA_CODING_RATE RAL_LORA_CR_4_5
+#define LORA_CODING_RATE RAL_LORA_CR_4_6
 #endif
 
 #ifndef LORA_PREAMBLE_LENGTH
-#define LORA_PREAMBLE_LENGTH 12
+#define LORA_PREAMBLE_LENGTH 255
 #endif
 
 #ifndef LORA_PKT_LEN_MODE
